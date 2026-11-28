@@ -32,6 +32,9 @@ gate() {
     fi
 }
 kfth() {   # lib/CHIP/drivers/kernel.fth must match the board's build
+    # on CI (GitHub Actions sets CI) the compiler is another version, whose
+    # addresses differ: the file is checked against the reference build only
+    if [ -n "$CI" ]; then echo "skipped on CI: another compiler"; return 0; fi
     t=$(mktemp); python3 -I tools/kernel_fth.py $1 "$t" && diff -q "$t" lib/$2/drivers/kernel.fth; r=$?; rm -f "$t"; return $r
 }
 # the gates: tools/gates/*.sh in order, one file per board or chip (and the shared

@@ -5,7 +5,7 @@ $103E0000 CONSTANT SAVE-AREA  \ where SAVE writes; the kernel reads it back at b
 $00020000 CONSTANT SAVE-SIZE  \ its size in bytes
 $200121A0 CONSTANT 'HERE      \ the kernel's HERE
 $200121A4 CONSTANT 'LATEST    \ the newest word's header
-$D4B62B79 CONSTANT STAMP      \ the kernel build's ID, in SAVE's magic
+$B6E5A8B6 CONSTANT STAMP      \ the kernel build's ID, in SAVE's magic
 $00000000 CONSTANT BLOCKS     \ the library block's header, 0: none
 $200121B4 CONSTANT 'BLKTAB    \ the block's name table that find searches, 0: none
 $20000000 CONSTANT KBASE      \ a block's name table holds xt less KBASE

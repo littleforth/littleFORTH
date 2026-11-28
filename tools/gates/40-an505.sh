@@ -1,6 +1,6 @@
 # QEMU's MPS2 AN505 (Cortex-M33, the RP2350's core)
 gate kq "build an505"       make -s build/an505.elf
-gate kq "inline an505"      tools/inlinecheck.sh build/an505.elf
+gate kq "inline an505"      sh tools/inlinecheck.sh build/an505.elf
 gate k  "T3p core m33"      python3 -I tools/run_forth.py qemu33 test/tester.fr test/core.fr
 gate k  "regression m33"    python3 -I tools/run_forth.py qemu33 test/tester.fr test/regress.fth
 gate k  "errors m33"        python3 -I tools/expect.py qemu33 test/errors.fth
