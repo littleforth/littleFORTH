@@ -1,5 +1,21 @@
 # Changes
 
+## Unreleased
+
+- Stack underflow inside a compiled word is caught (?-4) before anything
+  outside the stack is written.
+- Mismatched IF / THEN, BEGIN / UNTIL, DO / LOOP and the like give ?-22
+  instead of patching code at a stray address.
+- `BASE` outside 2..36 gives ?-24 instead of a crash in no-board mode; a
+  `>IN` outside the line ends it instead of hanging.
+- `EMPTY` switches off the interrupt handlers set with `IRQ!`.
+- `.S` in `lib/tools.fth`.
+- Extension: a project's `forth.json` can no longer start a program
+  (`run:`); `forth.port` and `forth.openocd` are user settings only; the
+  extension does not run in untrusted folders.
+- The firmware changed: a dictionary SAVEd with an earlier firmware is not
+  loaded by this one.
+
 ## 0.5.3 (beta)
 
 Links point to the repository's new name, littleforth/littleFORTH.

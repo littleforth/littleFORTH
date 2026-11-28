@@ -4,6 +4,7 @@ gate kq "inline an505"      tools/inlinecheck.sh build/an505.elf
 gate k  "T3p core m33"      python3 -I tools/run_forth.py qemu33 test/tester.fr test/core.fr
 gate k  "regression m33"    python3 -I tools/run_forth.py qemu33 test/tester.fr test/regress.fth
 gate k  "errors m33"        python3 -I tools/expect.py qemu33 test/errors.fth
+gate k  "checks m33"        python3 -I tools/expect.py qemu33 test/checks.fth
 # in vscode too: the extension's M33 tests include build/an505-kernel.fth
 gate kv "kernel.fth an505"  python3 -I tools/kernel_fth.py an505 build/an505-kernel.fth
 gate k  "save m33 (Forth)"  python3 -I tools/expect.py qemu33 test/save-forth.fth

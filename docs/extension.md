@@ -117,7 +117,7 @@ Put it in the workspace folder. Every field is optional.
 
 | Setting | Default | What |
 |---|---|---|
-| `forth.port` | | serial port, when `forth.json` gives none |
+| `forth.port` | | serial port, when `forth.json` gives none (user settings only) |
 | `forth.board` | | the board whose register names are known with no board connected and no `forth.json` |
 | `forth.unknownWords` | on | warn about words the board would not know |
 | `forth.stackLens` | on | the stack lens |
@@ -125,4 +125,4 @@ Put it in the workspace folder. Every field is optional.
 | `forth.liveValues` | on | live values |
 | `forth.gdbServer` | `localhost:3333` | the GDB server, when `forth.json` gives none |
 | `forth.startOpenocd` | on | start OpenOCD when attaching, if nothing listens on the GDB port |
-| `forth.openocd` | | your own command line for the GDB server |
+| `forth.openocd` | | your own command line for the GDB server (user settings only: a project cannot set it) |

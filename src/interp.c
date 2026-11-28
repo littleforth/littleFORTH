@@ -57,7 +57,7 @@ int  bi_flagsof(int i)
 }
 
 /* ---- memory layout ---- */
-cell dstack[DSTACK_GUARD + DSTACK_CELLS];      /* guard cells below the stack */
+cell dstack[DSTACK_GUARD + DSTACK_CELLS + DSTACK_TOPGUARD];   /* guard cells below and above the stack */
 struct sys *S;
 #ifdef HOST
 #define DICT_START 4096
@@ -298,8 +298,19 @@ void kernel_init(void)
 
 /* ---- defining words ---- */
 static ucell latest_xt(void) { return xt_of(S->latest); }
-void w_colon(void)     { named(F_HIDDEN); cg_enter(); S->state = -1; }
-void w_semicolon(void) { cg_exit(); C8(S->latest + 4) &= ~F_HIDDEN; S->state = 0; }
+#ifdef LEAN
+#define CSP_SET()
+#define CSP_CHECK()
+#else
+#define CSP_SET()   (S->csp = DS_TOP - psp)
+#define CSP_CHECK() if (DS_TOP - psp != S->csp) throw_(-22)   /* an IF, BEGIN or DO left open */
+#endif
+void w_colon(void)     { named(F_HIDDEN); cg_enter(); S->state = -1; CSP_SET(); }
+void w_semicolon(void)
+{
+    CSP_CHECK();
+    cg_exit(); C8(S->latest + 4) &= ~F_HIDDEN; S->state = 0;
+}
 void w_lbracket(void)  { S->state = 0; }
 void w_rbracket(void)  { S->state = -1; }
 void w_immediate(void) { C8(S->latest + 4) |= F_IMM; }
@@ -342,19 +353,26 @@ void w_find(void)
 }
 
 /* ---- control structures (all immediate) ---- */
+/* A branch site or target from the stack: it must be in the definition being
+   compiled, else the structure is mismatched (?-22) and nothing is patched. */
+#ifdef LEAN
+#define ctl() pop()
+#else
+static ucell ctl(void) { ucell a = pop(); if (a - S->latest > S->here - S->latest) throw_(-22); return a; }
+#endif
 void w_if(void)     { push(cg_br(1)); }
-void w_then(void)   { cg_resolve(pop(), S->here); }
+void w_then(void)   { cg_resolve(ctl(), S->here); }
 void w_else(void)   { ucell s = cg_br(0); w_then(); push(s); }
 void w_begin(void)  { push(S->here); }
-void w_until(void)  { cg_resolve(cg_br(1), pop()); }
-void w_again(void)  { cg_resolve(cg_br(0), pop()); }
+void w_until(void)  { ucell d = ctl(); cg_resolve(cg_br(1), d); }
+void w_again(void)  { ucell d = ctl(); cg_resolve(cg_br(0), d); }
 void w_swap(void);
 void w_while(void)  { push(cg_br(1)); w_swap(); }
 void w_repeat(void) { w_again(); w_then(); }
 void w_do(void)     { push(S->leave); S->leave = 0; cg_do(); push(S->here); }
 static void loop_end(int plus)
 {
-    cg_loop(pop(), plus);
+    cg_loop(ctl(), plus);
     for (ucell s = S->leave; s; ) { ucell nx = cg_chain(s); cg_resolve(s, S->here); s = nx; }
     S->leave = pop();
 }

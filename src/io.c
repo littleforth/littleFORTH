@@ -46,6 +46,9 @@ void w_hold(void)     { hold(pop()); }
 void w_sign(void)     { if (pop() < 0) hold('-'); }
 void w_num(void)
 {
+#ifndef LEAN
+    if ((ucell)(S->base - 2) > 34) throw_(-24);  /* BASE outside 2..36: the error sets it back to 10 */
+#endif
     udcell d = dpop();
     ucell r = udivmod(&d, S->base);
     hold(r < 10 ? '0' + r : 'A' - 10 + r);
@@ -80,8 +83,16 @@ void w_tonumber(void)
 }
 
 /* ---- parsing the input source ---- */
+/* >IN is the user's to set: one outside the source (-5 >IN !) is taken as
+   the end, so parsing never reads outside it. */
+#ifdef LEAN
+#define in_clamp()
+#else
+static void in_clamp(void) { if ((ucell)S->in > S->srclen) S->in = S->srclen; }
+#endif
 cell parse(int delim, ucell *a)
 {
+    in_clamp();
     const char *src = P(S->src);
     cell i = S->in, n = S->srclen, start = i;
     while (i < n && !(delim == ' ' ? (uint8_t)src[i] <= ' ' : src[i] == delim)) i++;
@@ -91,6 +102,7 @@ cell parse(int delim, ucell *a)
 }
 static void skip(int delim)
 {
+    in_clamp();
     const char *src = P(S->src);
     while (S->in < (cell)S->srclen &&
            (delim == ' ' ? (uint8_t)src[S->in] <= ' ' : src[S->in] == delim)) S->in++;

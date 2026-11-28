@@ -11,15 +11,15 @@ test('the map: flash and RAM of the Pico 2, gaps marked, the dictionary in RAM',
   const as = M.areas('Pico 2');
   assert.deepStrictEqual(as.map(a => a.name), ['Flash', 'RAM', 'Peripherals']);
   const ram = as[1];
-  assert.ok(ram.parts.some(p => p.name === 'RAM: the dictionary' && p.lo === 0x20002104));
+  assert.ok(ram.parts.some(p => p.name === 'RAM: the dictionary' && p.lo === 0x20002188));
   assert.ok(as[0].parts.some(p => p.gap), 'flash has space the firmware does not use');
-  assert.strictEqual(M.regionOf('Pico 2', 0x20003000), 'RAM: the dictionary');
+  assert.strictEqual(M.regionOf('Pico 2', 0x20003084), 'RAM: the dictionary');
   assert.strictEqual(M.regionOf('Pico 2', 0x40028000), 'peripherals');
-  assert.strictEqual(M.kernelCells('Pico 2').get(0x2001211C), 'HERE (dictionary pointer)');
+  assert.strictEqual(M.kernelCells('Pico 2').get(0x200121A0), 'HERE (dictionary pointer)');
 });
 
 // two words: LED-INIT (code) then HITS (VARIABLE, Thumb-2 layout)
-const LED = 0x20002104, HITS = 0x20002140, HERE = 0x20002160;
+const LED = 0x20002188, HITS = 0x200021C4, HERE = 0x200021E4;
 const heads = [[HITS, 'HITS'], [LED, 'LED-INIT']];
 const recs = () => M.records(heads, HERE);
 
@@ -52,7 +52,7 @@ test('labels: what a cell points at', () => {
   assert.strictEqual(M.labelOf(0xD0000010, ctx).text, 'SIO.GPIO_OUT');
   assert.strictEqual(M.labelOf(0x20000400, ctx).text, 'kernel word DUP');
   assert.strictEqual(M.labelOf(0x20000411, ctx).text, 'return address into DUP+16');
-  assert.strictEqual(M.labelOf(0x2001211C, ctx).text, 'HERE (dictionary pointer)');
+  assert.strictEqual(M.labelOf(0x200121A0, ctx).text, 'HERE (dictionary pointer)');
   assert.strictEqual(M.labelOf(HERE, ctx).text, 'HERE');
   assert.strictEqual(M.labelOf(42, ctx), null);
   // data that only looks like an address: no guess outside the firmware's own map
@@ -66,12 +66,12 @@ test('labels: what a cell points at', () => {
 });
 
 test('the address box: Forth, worked out here', () => {
-  const names = { HERE, HITS: 0x20002160 - 4, 'SIO.GPIO_OUT': 0xD0000010 };
+  const names = { HERE, HITS: 0x200021E4 - 4, 'SIO.GPIO_OUT': 0xD0000010 };
   const name = t => names[t.toUpperCase()] ?? null;
-  const tick = t => (t.toUpperCase() === 'BLINK' ? 0x20002201 : null);
-  assert.strictEqual(M.evaluate('$20002140', name, tick), 0x20002140);
+  const tick = t => (t.toUpperCase() === 'BLINK' ? 0x20002285 : null);
+  assert.strictEqual(M.evaluate('$200021C4', name, tick), 0x200021C4);
   assert.strictEqual(M.evaluate('HERE 64 -', name, tick), HERE - 64);
-  assert.strictEqual(M.evaluate("' BLINK", name, tick), 0x20002201);
+  assert.strictEqual(M.evaluate("' BLINK", name, tick), 0x20002285);
   assert.strictEqual(M.evaluate('sio.gpio_out', name, tick), 0xD0000010);
   assert.strictEqual(M.evaluate('0x10 2 *', name, tick), 32);
   assert.throws(() => M.evaluate('NOPE', name, tick), /NOPE: not a word/);
@@ -94,17 +94,17 @@ test('the firmware file: the kernel in RAM is read from its copy in flash', { sk
   const inRam = rd(0x20000110, 64), inFlash = rd(0x10000068, 64);
   assert.ok(inRam.every(b => b !== null));
   assert.deepStrictEqual(inRam, inFlash);
-  assert.ok(rd(0x20003000, 4).every(b => b === null), 'the dictionary is not in the file');
+  assert.ok(rd(0x20003084, 4).every(b => b === null), 'the dictionary is not in the file');
 });
 
 test('the close-up: the region shown and its neighbours, named, HERE inside', () => {
-  const ctx = { here: 0x20002200, recs: [{ h: 0x20002104, name: 'X', lo: 0x2000210C, hi: 0x20002200 }] };
-  const html = M.mapHtml('Pico 2', ctx, 0x20002180, null);
+  const ctx = { here: 0x20002284, recs: [{ h: 0x20002188, name: 'X', lo: 0x20002190, hi: 0x20002284 }] };
+  const html = M.mapHtml('Pico 2', ctx, 0x20002204, null);
   const zoom = html.slice(html.indexOf('close-up'));
   assert.match(zoom, /zseg dict cur[^]*<span>dictionary<\/span><small>64 KB/);
   assert.match(zoom, /recovery point/);
   assert.match(zoom, /kernel: variables/);
-  assert.match(zoom, /title="HERE \$20002200"/);
+  assert.match(zoom, /title="HERE \$20002284"/);
   assert.match(zoom, /not to scale/);
   assert.strictEqual(M.mapHtml('Pico 2', ctx, 0xD0000010, null).includes('close-up'), false, 'none outside the map');
 });

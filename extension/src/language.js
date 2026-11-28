@@ -24,7 +24,7 @@ function readProject() {
     if (!fs.existsSync(p)) continue;
     try {
       const j = JSON.parse(fs.readFileSync(p, 'utf8'));
-      return { file: p, dir: f.uri.fsPath, board: j.board, port: j.port, baud: j.baud, main: j.main, gdb: j.gdb, libraries: (j.libraries || []).map(d => path.resolve(f.uri.fsPath, d)) };
+      return { file: p, dir: f.uri.fsPath, board: j.board, port: /^\s*run:/i.test(j.port || '') ? undefined : j.port, baud: j.baud, main: j.main, gdb: j.gdb, libraries: (j.libraries || []).map(d => path.resolve(f.uri.fsPath, d)) };
     } catch (e) {
       vscode.window.showWarningMessage(`forth.json: ${e.message}`);
     }

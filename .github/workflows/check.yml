@@ -1,0 +1,32 @@
+name: check
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y gcc-arm-none-eabi qemu-system-arm clang lld python3
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Extension packages
+        run: cd extension && npm ci
+      - name: Build
+        run: make
+      - name: Kernel gates (host and QEMU)
+        run: make check-kernel
+      - name: Extension gates
+        run: make check-vscode
+      - name: Log
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-log
+          path: build/check.log

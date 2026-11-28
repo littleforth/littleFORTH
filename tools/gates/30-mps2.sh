@@ -4,6 +4,7 @@ gate kq "T1/T7 mps2"        tools/sizegate.sh build/mps2.elf build/mps2.bin
 gate kq "inline mps2"       tools/inlinecheck.sh build/mps2.elf
 gate kq "regression qemu"   python3 -I tools/run_forth.py qemu test/tester.fr test/regress.fth
 gate kq "errors qemu"       python3 -I tools/expect.py qemu test/errors.fth
+gate kq "checks qemu"       python3 -I tools/expect.py qemu test/checks.fth
 gate k  "save qemu"         python3 -I tools/expect.py qemu test/save.fth
 gate k  "irq qemu"          python3 -I tools/expect.py qemu test/irq.fth
 gate k  "lib qemu"          python3 -I tools/expect.py qemu test/lib.fth

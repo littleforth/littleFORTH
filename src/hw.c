@@ -44,7 +44,8 @@ void w_save(void)
     h[0] = magic(); h[1] = S->here; h[2] = S->latest; h[3] = len;
     board_flash_write(f, h, HDR);              /* header last: a cut SAVE is not valid */
 }
-void w_empty(void)  { board_flash_erase(board_flash_area()); S->here = dict_start(); S->latest = 0; }
+void irqs_off(void);
+void w_empty(void)  { irqs_off(); board_flash_erase(board_flash_area()); S->here = dict_start(); S->latest = 0; }
 #endif
 
 /* ---- interrupts: one shim for every vector ---- */
@@ -83,10 +84,18 @@ void w_irqstore(void)
     /* NVIC ISER / ICER: one 32-bit register per 32 interrupts */
     *(volatile uint32_t *)((xt ? 0xE000E100 : 0xE000E180) + n / 32 * 4) = 1u << (n % 32);
 }
+/* every interrupt given a handler with IRQ! off: EMPTY frees their code. The
+   board's own (the console) are not in the table, so they stay on. */
+void irqs_off(void)
+{
+    for (unsigned n = 0; n < NIRQ; n++)
+        if (irq_xt[n]) { irq_xt[n] = 0; *(volatile uint32_t *)(0xE000E180 + n / 32 * 4) = 1u << (n % 32); }
+}
 void w_eint(void) { __asm volatile("cpsie i"); }
 void w_dint(void) { __asm volatile("cpsid i"); }
 #else
 void w_irqstore(void) { psp++; tos = *psp++; }
+void irqs_off(void) { }
 void w_eint(void) { }
 void w_dint(void) { }
 #endif

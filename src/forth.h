@@ -71,14 +71,23 @@ struct sys {
     char tib[TIB_SIZE];
     char word[66];                 /* WORD: counted string              */
     char hold[HOLD_SIZE];          /* <# ... #> builds down from the end */
+    cell csp;                      /* the depth at :, checked at ;      */
 };
 extern struct sys *S;
-/* 64 cells of data stack, with 64 guard cells below. The depth is checked
-   between interpreted words: a compiled word may run up to 64 cells past the
-   limit before memory below the guard is hit, and the overflow is then
-   reported as ?-3 when control returns to the interpreter. */
+/* 64 cells of data stack, with 64 guard cells below and 16 above. The depth
+   is checked between interpreted words: a compiled word may run up to 64
+   cells past the limit (16 below empty) before memory outside the guards is
+   hit, and the overflow (underflow) is then reported as ?-3 (?-4) when
+   control returns to the interpreter. */
 #define DSTACK_CELLS 64
 #define DSTACK_GUARD 64
+/* LEAN (the smallest boards): without the guard above and the checks of
+   control structures, BASE and >IN, to fit the flash */
+#ifdef LEAN
+#define DSTACK_TOPGUARD 0
+#else
+#define DSTACK_TOPGUARD 16
+#endif
 extern cell dstack[];
 #define DS_TOP (dstack + DSTACK_GUARD + DSTACK_CELLS - 1)   /* psp when empty */
 

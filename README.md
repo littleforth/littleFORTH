@@ -25,8 +25,9 @@ Made for learning and experimenting: see the stack after every line, the machine
   prompt.
 - **Drivers in Forth:** for GPIO, timers, ADC, PWM, UART, SPI, I2C, the
   watchdog and more.
-- **A VS Code extension:** shows what the chip is doing: the stack after
-  every line as you type, live values beside the source, hot reload, inspect
+- **A VS Code extension:** shows what the chip is doing: the board's stack
+  after every line you send, the stack worked out from the stack comments as
+  you type, live values beside the source, hot reload, inspect
   and decompile any word, a memory map, a scope, notebooks, and a debugger
   that steps word by word with the stack beside each word.
 

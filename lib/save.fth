@@ -19,4 +19,9 @@ KERNEL?
    HERE SAVE-AREA 256 FLASH-WRITE ;
 : START ( -- a )   \ where the dictionary starts: above a library block's RAM, as at boot
    BLOCKS IF BLOCKS @ MAGIC = IF BLOCKS CELL+ @ EXIT THEN THEN DICT0 ;
-: EMPTY ( -- ) SAVE-AREA FLASH-ERASE  START 'HERE !  0 'LATEST ! ;
+\ IRQS-OFF ( -- )  switch off every interrupt given a handler with IRQ!: EMPTY
+\ frees the handlers' code. The board's own interrupts (the console) are not
+\ in the table, so they stay on.
+: IRQS-OFF ( -- )
+   #IRQS IF #IRQS 0 DO 'IRQS I CELLS + @ IF 0 I IRQ! THEN LOOP THEN ;
+: EMPTY ( -- ) IRQS-OFF SAVE-AREA FLASH-ERASE  START 'HERE !  0 'LATEST ! ;

@@ -23,6 +23,12 @@
     "Notebooks"
   ],
   "main": "./src/extension.js",
+  "capabilities": {
+    "untrustedWorkspaces": {
+      "supported": false,
+      "description": "littleFORTH talks to a board, flashes it and can start a GDB server; it runs only in folders you trust."
+    }
+  },
   "activationEvents": [
     "onLanguage:forth",
     "workspaceContains:forth.json",
@@ -64,6 +70,7 @@
         "forth.port": {
           "type": "string",
           "default": "",
+          "scope": "machine",
           "description": "Serial port (e.g. COM3), when forth.json gives none. Empty: found by the board's USB IDs, or asked."
         },
         "forth.board": {
@@ -104,6 +111,7 @@
         "forth.openocd": {
           "type": "string",
           "default": "",
+          "scope": "machine",
           "description": "Your own command line for the GDB server, started when attaching (e.g. \"C:\\...\\openocd.exe\" -s \"C:\\...\\scripts\" -f ...). Empty: the board's default."
         }
       }
