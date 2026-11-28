@@ -66,16 +66,16 @@ FORCE:
 .PHONY: FORCE
 
 check:
-	@tools/check.sh all
+	@sh tools/check.sh all
 
 check-kernel:
-	@tools/check.sh kernel
+	@sh tools/check.sh kernel
 
 check-vscode:
-	@tools/check.sh vscode
+	@sh tools/check.sh vscode
 
 check-quick:
-	@tools/check.sh quick
+	@sh tools/check.sh quick
 
 clean:
 	rm -rf build
