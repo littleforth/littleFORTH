@@ -2,6 +2,8 @@
 
 # littleFORTH
 
+[![check](https://github.com/littleforth/littleFORTH/actions/workflows/check.yml/badge.svg)](https://github.com/littleforth/littleFORTH/actions/workflows/check.yml)
+
 A small, native Forth for microcontrollers, with a VS Code extension for live,
 interactive development and debugging.
 
