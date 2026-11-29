@@ -58,7 +58,7 @@ Two details keep them in step:
 
 The token generator serves as the reference implementation. The test suites run on it first, then on the Thumb-2 generator under QEMU, on a Cortex-M4 and a Cortex-M33.
 
-**No-board mode.** The extension's no-board mode is the same kernel compiled with clang for `wasm32`, together with `extension/wasm/board.c` (48 lines). Console I/O becomes two imported functions, and the `longjmp` to `quit()` becomes a JavaScript exception that unwinds the WebAssembly stack. No-board mode therefore runs the same interpreter and compiler as the target; only code generation and I/O differ.
+**Host build.** The extension's host build (*Use the Host Build*) is the same kernel compiled with clang for `wasm32`, together with `extension/wasm/board.c` (48 lines). Console I/O becomes two imported functions, and the `longjmp` to `quit()` becomes a JavaScript exception that unwinds the WebAssembly stack. The host build therefore runs the same interpreter and compiler as the target; only code generation and I/O differ.
 
 ## Native code
 
