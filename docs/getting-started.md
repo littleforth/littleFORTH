@@ -1,36 +1,36 @@
 # Getting started
 
-The inevitable "Hello World" of embedded development, a blinky LED on a Raspberry Pi Pico 2 or Pico 2 W.
+Blink an LED on a Raspberry Pi Pico 2 or Pico 2 W.
 
-## What you need
+## Requirements
 
-- A **Raspberry Pi Pico 2** or **Pico 2 W**.
-- A **Raspberry Pi Debug Probe**. The console is the chip's UART0 on GP0/GP1;
-  the Pico's own USB port is used only for power and flashing. The probe's other port
-  (SWD) gives the debugger and the profiler, and flashes without BOOTSEL. A
-  plain USB-serial adapter on GP0/GP1 also works, for the console only.
+- **Raspberry Pi Pico 2** or **Pico 2 W**.
+- **Raspberry Pi Debug Probe.**
+  - UART port: the console, on the chip's UART0 (GP0/GP1). The Pico's USB
+    port is for power and BOOTSEL flashing only.
+  - SWD port: debugger, profiler, flashing without BOOTSEL.
+  - A USB-serial adapter on GP0/GP1 can replace the probe (console only).
 - **VS Code** 1.80 or later.
-- **OpenOCD** (optional): For the debugger, the profiler and flashing through the probe.
-  The extension uses the copy that Raspberry Pi's *Raspberry Pi Pico* VS Code
-  extension installs (in `~/.pico-sdk/openocd`), else one on your PATH.
-- A 330R resistor, LED, jumper wires and a breadboard.
-- USB cables for the Pico and debugger.
+- **OpenOCD** (optional): debugger, profiler, flashing over SWD. Search
+  order: `~/.pico-sdk/openocd` (installed by the *Raspberry Pi Pico* VS Code
+  extension), then PATH.
+- LED, 330 Ω resistor, jumper wires, breadboard.
+- USB cables for the Pico and the probe.
 
 ## 1. Install the extension
 
-In VS Code's Extensions view, search for **littleFORTH** and install it. Or take
-the `.vsix` from a [Release](https://github.com/littleforth/littleFORTH/releases)
-and use `...` > *Install from VSIX...*.
+Extensions view: search **littleFORTH**, install. Alternative: the `.vsix`
+from a [Release](https://github.com/littleforth/littleFORTH/releases),
+`...` > *Install from VSIX...*.
 
-No board yet? Run **Forth: Use the Host Build** from the Command Palette. The
-kernel runs inside VS Code (built to WebAssembly), so you can type Forth straight
-away. When a board is plugged in, the same console moves to it.
+Without hardware: **Forth: Use the Host Build** (Command Palette) runs the
+kernel in VS Code (WebAssembly). The console switches to the target when one
+is connected.
 
-## 2. Get the examples and libraries
+## 2. Examples and libraries
 
-Clone this repository, or download it as a ZIP from GitHub, and open the folder
-in VS Code. Its `forth.json` tells the extension the board and where the driver
-libraries are:
+Clone this repository (or download the ZIP) and open the folder in VS Code.
+`forth.json` sets the board and the library path:
 
 ```json
 {
@@ -39,12 +39,12 @@ libraries are:
 }
 ```
 
-Use the same file in a project of your own, with `libraries` pointing at your
-copy of `lib/rp2350/drivers`.
+For a separate project: same file, `libraries` pointing to a copy of
+`lib/rp2350/drivers`.
 
-## 3. Wire the Debug Probe
+## 3. Wiring
 
-The probe's **U** port (UART) to the Pico:
+Probe **U** port (UART) to the Pico:
 
 | Debug Probe UART | Pico 2 / Pico 2 W |
 |---|---|
@@ -52,67 +52,66 @@ The probe's **U** port (UART) to the Pico:
 | RX (yellow) | GP0 (pin 1) |
 | GND (black) | GND (pin 3) |
 
-The probe's **D** port (SWD) to the Pico's 3-pin debug header (SWCLK, GND,
-SWDIO). Then plug the probe and the Pico into your PC.
+Probe **D** port (SWD) to the Pico's 3-pin debug header (SWCLK, GND, SWDIO).
+Connect the probe and the Pico to USB.
 
 ## 4. Flash the firmware
 
-Click the Forth item on the status bar, or run **Forth: Flash Firmware**:
+Status bar Forth item, or **Forth: Flash Firmware**:
 
-- With the Pico in BOOTSEL mode (hold **BOOTSEL** while plugging it into USB;
-  a drive called `RP2350` appears), the extension copies `pico2.uf2` onto it.
-- Without BOOTSEL, it writes the firmware through the probe's SWD port, using
-  OpenOCD.
+- Pico in BOOTSEL mode (hold **BOOTSEL** while connecting USB; drive
+  `RP2350` appears): `pico2.uf2` is copied to the drive.
+- Otherwise: written over SWD with OpenOCD.
 
-Or by hand: copy `pico2.uf2` from a Release onto the `RP2350` drive.
+Manual: copy `pico2.uf2` from a Release to the `RP2350` drive.
 
-The same firmware runs on the Pico 2 and the Pico 2 W.
+One firmware image for Pico 2 and Pico 2 W.
 
-## 5. Connect and type
+## 5. Connect
 
-The extension finds the probe by its USB IDs and connects (the status bar
-shows the board's state; click it to connect or disconnect). The **Forth**
-panel in the Activity Bar holds the Board, Stacks and Words views, and the
-console opens with the banner and a prompt.
+The extension finds the probe by USB VID/PID and connects. Status bar: target
+state; click to connect or disconnect. The **Forth** panel (Activity Bar):
+Board, Stacks and Words views. The console opens with the banner and a
+prompt.
 
-Type in the console:
+Console:
 
 ```
 1 2 + .
 ```
 
-It prints `3`. The stack after each line shows in the prompt and in the Stacks
-view. An error prints `?-` and the Forth 2012 throw code, and clears the stack.
+Output: `3`. The stack after each line is shown in the prompt and in the
+Stacks view. Errors: `?-` followed by the Forth 2012 throw code; the stack is
+cleared.
 
-## 6. Blink an LED
+## 6. Blink
 
-Open `examples/rp2350/blink.fth`. Its `LED` is GP28: wire an LED and a resistor
-(about 330 ohms) from GP28 to GND, or change the number. The Pico 2's own LED is
-GPIO 25; the Pico 2 W's is on its wireless chip, out of reach.
+`examples/rp2350/blink.fth`: `LED` is GP28. Connect an LED and 330 Ω
+resistor from GP28 to GND, or change the pin number. On-board LED: Pico 2
+GPIO 25; Pico 2 W: on the wireless chip, not accessible.
 
-- **Send File** (Ctrl+Shift+Enter) sends the file, after the files its
-  `\ INCLUDE` lines name.
-- **Send Line or Selection** (Shift+Enter) sends one line.
+- **Send File** (Ctrl+Shift+Enter): sends the file, after the files named in
+  its `\ INCLUDE` lines.
+- **Send Line or Selection** (Shift+Enter): sends one line.
 
-Then type `10 BLINK` in the console. Stop a running word with **Stop** (Ctrl+.).
+Console: `10 BLINK`. **Stop** (Ctrl+.) stops a running word.
 
-Edit the file and save it: hot reload sends only the words that changed, and
-the words that use them.
+Hot reload: on save, only changed words and the words that use them are
+resent.
 
-## 7. Keep your words
+## 7. Save to flash
 
-The dictionary is in RAM. **Forth: Save Words to Flash** (or `SAVE` once
-`flash.fth` is loaded) copies it to flash, and it comes back at every boot.
-`EMPTY REBOOT` removes it.
+The dictionary is in RAM. **Forth: Save Words to Flash** (or `SAVE`, with
+`flash.fth` loaded) copies it to flash; it is restored at boot. `EMPTY REBOOT`
+erases it.
 
-A saved image belongs to the kernel build it was saved from: after flashing new
-firmware, the old image is ignored, so send and save your words again.
+A saved image is tied to the kernel build that saved it. After a firmware
+update the image is ignored: resend and `SAVE` again.
 
-## Next
+## Further reading
 
-- [extension.md](extension.md): every feature of the extension.
-- [words.md](words.md): the words the kernel knows.
-- [lib/rp2350/drivers/README.md](../lib/rp2350/drivers/README.md): the drivers
-  (GPIO, timers, ADC, PWM, UART, SPI, I2C, watchdog...).
-- The other examples in `examples/rp2350/`: timer interrupts, PWM, a GPIO
-  cookbook, and words written in assembler.
+- [extension.md](extension.md): extension reference.
+- [words.md](words.md): kernel word list.
+- [lib/rp2350/drivers/README.md](../lib/rp2350/drivers/README.md): drivers
+  (GPIO, timers, ADC, PWM, UART, SPI, I2C, watchdog, ...).
+- `examples/rp2350/`: timer interrupts, PWM, GPIO cookbook, assembler words.

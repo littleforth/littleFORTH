@@ -1,6 +1,6 @@
 # Changes
 
-## 0.6.0
+## 0.6.0 (beta)
 
 - Stack underflow inside a compiled word is caught (?-4) before anything
   outside the stack is written.

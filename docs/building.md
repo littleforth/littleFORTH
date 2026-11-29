@@ -1,81 +1,81 @@
 # Building from source
 
-You only need this to change the kernel or the extension. To use littleFORTH,
-take the firmware and the extension from a
-[Release](https://github.com/littleforth/littleFORTH/releases), or flash from the
-extension itself ([getting-started.md](getting-started.md)).
+Required only to modify the kernel or the extension. Prebuilt firmware and
+extension: [Releases](https://github.com/littleforth/littleFORTH/releases), or
+flash from the extension ([getting-started.md](getting-started.md)).
 
 ## Tools
 
-| Job | Tools |
+| Target | Tools |
 |---|---|
-| `make`: the firmware and register table | GNU make, `arm-none-eabi-gcc`, Python 3, a host C compiler |
-| `make check`: every test | the above, plus QEMU (`qemu-system-arm`) and Node |
-| `make dist`: the release files | the above, plus Node (packages the extension) |
+| `make`: firmware and register table | GNU make, `arm-none-eabi-gcc`, Python 3, host C compiler |
+| `make check`: all tests | the above, QEMU (`qemu-system-arm`), Node |
+| `make dist`: release files | the above, Node (extension packaging) |
 
-So far it is built and tested on Windows, in MSYS2. The tools are the usual
-ones, so Linux and macOS should work from their package managers; reports welcome.
+Built and tested on Windows (MSYS2) only. Linux and macOS: untested; the
+tools are standard packages.
 
 ## Windows (MSYS2)
 
-1. Install [MSYS2](https://www.msys2.org/) and open the **MSYS2 MINGW64** shell
+1. Install [MSYS2](https://www.msys2.org/). Use the **MSYS2 MINGW64** shell
    (not "MSYS2 MSYS").
-2. Install the tools once:
+2. Tools:
 
    ```
    pacman -S make diffutils git mingw-w64-x86_64-python mingw-w64-x86_64-gcc mingw-w64-x86_64-arm-none-eabi-gcc mingw-w64-x86_64-qemu
    ```
-3. For `make check` and `make dist` only: install the Node LTS from
-   [nodejs.org](https://nodejs.org/), then in the shell
+3. `make check` and `make dist` only: Node LTS from
+   [nodejs.org](https://nodejs.org/), then:
 
    ```
    export PATH="$PATH:/c/Program Files/nodejs"
    cd extension && npm ci && cd ..
    ```
-4. Go to the project folder (Windows drives are `/c`, `/d` and so on) and run `make`.
+4. In the project folder (Windows drives: `/c`, `/d`, ...): `make`.
 
-## What `make` gives you
+## Outputs
 
-| File | What |
+| File | Contents |
 |---|---|
-| `build/pico2.uf2` | the kernel and register table for the Pico 2 and Pico 2 W |
-| `build/rp2350.tbl` | the register table alone |
-| `build/host` | the kernel on your PC (a test build; type Forth at it) |
+| `build/pico2.uf2` | kernel and register table, Pico 2 and Pico 2 W |
+| `build/rp2350.tbl` | register table only |
+| `build/host` | host build of the kernel (test build, interactive) |
 
-`make dist` copies the release files into `dist/` and packages the extension
-as `dist/littleforth-<version>.vsix` (install it from the Extensions view: `...`,
+`make dist`: release files to `dist/`, extension packaged as
+`dist/littleforth-<version>.vsix` (install: Extensions view, `...`,
 *Install from VSIX...*).
 
 ## Tests
 
-`make check` runs every test gate. Each prints one PASS or FAIL line, and the
-full output goes to `build/check.log`. While working, run one part:
+`make check` runs all test gates. One PASS/FAIL line per gate; full output in
+`build/check.log`. Subsets:
 
-| Command | What it runs |
+| Command | Runs |
 |---|---|
-| `make check-quick` | the builds, the size limits, the core tests on the host build and under QEMU |
-| `make check-kernel` | the builds and every Forth test, under QEMU on a Cortex-M4 and a Cortex-M33 (the RP2350's core) |
-| `make check-vscode` | the extension's data and tests |
+| `make check-quick` | builds, size limits, core tests on the host build and under QEMU |
+| `make check-kernel` | builds, all Forth tests under QEMU on Cortex-M4 and Cortex-M33 (RP2350 core) |
+| `make check-vscode` | extension data and tests |
 
-The kernel passes the Forth 2012 CORE tests (`test/core.fr`). The gates are
-in `tools/gates/`.
+The kernel passes the Forth 2012 CORE tests (`test/core.fr`). Gates:
+`tools/gates/`.
 
-## The extension
+## Extension
 
-`extension/` is the VS Code extension. `cd extension && npm test` runs its
-tests. After changing `lib/`, regenerate its data with
-`python3 tools/vscode_data.py extension/data`. `sh tools/package-extension.sh`
-builds the WebAssembly kernel (`extension/wasm/`) and the `.vsix` into `build/`.
+Source: `extension/`. Tests: `cd extension && npm test`. After changes to
+`lib/`, regenerate the extension data:
+`python3 tools/vscode_data.py extension/data`.
+`sh tools/package-extension.sh` builds the WebAssembly kernel
+(`extension/wasm/`) and the `.vsix` into `build/`.
 
 ## Layout
 
-| Folder | What |
+| Folder | Contents |
 |---|---|
-| `src/` | the kernel: interpreter, words, code generator |
-| `board/` | each board's startup, linker script and build settings (`<board>.mk`) |
-| `lib/` | Forth libraries: the RP2350's register files and drivers, the assembler, SAVE |
+| `src/` | kernel: interpreter, words, code generator |
+| `board/` | per board: startup, linker script, build settings (`<board>.mk`) |
+| `lib/` | Forth libraries: RP2350 register files and drivers, assembler, SAVE |
 | `examples/` | example programs |
-| `extension/` | the VS Code extension |
-| `test/` | the Forth tests |
-| `tools/` | the build's generators and the test gates |
-| `docs/` | these pages |
+| `extension/` | VS Code extension |
+| `test/` | Forth tests |
+| `tools/` | build generators, test gates |
+| `docs/` | documentation |

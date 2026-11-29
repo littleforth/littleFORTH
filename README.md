@@ -29,8 +29,8 @@ Made for learning and experimenting: see the stack after every line, the machine
   watchdog and more.
 - **A VS Code extension:** shows what the chip is doing: the board's stack
   after every line you send, the stack worked out from the stack comments as
-  you type, live values beside the source, hot reload, inspect
-  and decompile any word, a memory map, a scope, notebooks, and a debugger
+  you type, live values beside the source, hot reload, an Overview of words, memory and
+  pins, inspect and disassemble any word, a memory view, a scope, notebooks, and a debugger
   that steps word by word with the stack beside each word.
 
 ## Quick start guide
@@ -41,8 +41,8 @@ Made for learning and experimenting: see the stack after every line, the machine
 - a **Raspberry Pi Debug Probe**
 
 **What to do:**
-1. Install **littleFORTH** from VS Code's Extensions view. Run *Forth: Work
-   Without a Board* and type Forth straight away: the kernel also runs inside
+1. Install **littleFORTH** from VS Code's Extensions view. Run *Forth: Use the
+   Host Build* and type Forth straight away: the kernel also runs inside
    VS Code.
 2. With a Pico 2 or Pico 2 W and a Raspberry Pi Debug Probe: wire the probe,
    flash from the extension, and blink an LED. [Getting started](docs/getting-started.md)
@@ -56,6 +56,7 @@ Made for learning and experimenting: see the stack after every line, the machine
 - [Words](docs/words.md)
 - [Drivers](lib/rp2350/drivers/README.md)
 - [How it works](docs/architecture.md)
+- [Inside the kernel](docs/kernel.md)
 - [Building from source](docs/building.md)
 - [Changes](CHANGELOG.md)
 

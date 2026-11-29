@@ -1,132 +1,134 @@
-# The VS Code extension
+# VS Code extension
 
-The extension is the way to work with littleFORTH: a console on the board, an
-editor that knows your words, and tools that show what the chip is doing while
-it runs. Start with [getting-started.md](getting-started.md).
+Console on the target, language support for Forth source, views of target
+state at run time. Setup: [getting-started.md](getting-started.md).
 
-Everything is in one place: the **Forth** panel in the Activity Bar (Board,
-Stacks and Words), the console, one status bar item, and the commands below.
+UI: the **Forth** panel in the Activity Bar (Board, Stacks, Words views), the
+console, one status bar item, and the commands below.
 
 ## Console and editor
 
-- **Console.** Type a line and it runs on the board. The prompt shows the
-  stack, `( 3 4 ) ›`. **Stop** (Ctrl+.) stops a running word.
+- **Console.** Each line executes on the target. Prompt shows the stack:
+  `( 3 4 ) ›`. **Stop** (Ctrl+.) stops a running word.
 - **Send.** *Send Line or Selection* (Shift+Enter), *Send File*
-  (Ctrl+Shift+Enter). `\ INCLUDE file.fth` lines are followed: the files they
-  name are sent first, once. A line that fails is marked in the editor and
-  listed in Problems.
-- **Language.** Highlighting, hover help with each word's stack effect,
-  completion, Go to Definition (F12) across your files and libraries, and
-  warnings for words the board would not know or that are used before they
-  are defined.
-- **Board found for you.** The extension finds the Debug Probe by its USB IDs;
-  `forth.json` or the `forth.port` setting can name the port instead. If no
-  littleFORTH answers, it offers to flash the firmware.
+  (Ctrl+Shift+Enter). `\ INCLUDE file.fth` lines are followed; included files
+  are sent first, once each. A failing line is marked in the editor and listed
+  in Problems.
+- **Language.** Highlighting, hover with stack effects, completion, Go to
+  Definition (F12) across workspace and libraries, warnings for words unknown
+  to the target or used before definition.
+- **Port detection.** The Debug Probe is found by USB VID/PID; `forth.json` or
+  the `forth.port` setting overrides. No littleFORTH response: the extension
+  offers to flash the firmware.
 
-## Seeing the stack
+## Stack
 
-- **Stack lens.** After each line of source, faint text shows the stack after
-  it, `( 3 4 )`, worked out from the stack comments as you type. A definition
-  whose code does not match its stack comment is flagged before you send it.
-- **Stacks view.** The data and return stacks on the board, after every line.
+- **Stack lens.** Stack effect after each source line, `( 3 4 )`, computed
+  from stack comments while editing. A definition whose code does not match
+  its stack comment is flagged before sending.
+- **Stacks view.** The target's data stack, after every line.
 
-## Live on the board
+## Live
 
-- **Hot reload.** Save a file you have sent: only the words that changed are
-  sent again, with the words that use them.
-- **Live values.** Every register and VARIABLE named in a file shows its
-  current value on the board at the end of the line, updating while the board
-  is idle.
-- **Overview.** *Overview*: one panel with tabs. Words (target dictionary,
-  workspace, primitives by word set), Memory (map, user dictionary, stacks),
-  Inspect (source, location, Thumb-2, memory for a word) and Pins (Pico 2:
-  traces of SIO.GPIO_IN/OUT, or the header with each pin's function and level;
-  outputs toggle, inputs swap pull).
-- **Scope.** *Open the Scope*, or *Plot Word at Cursor*: plot variables,
-  registers or bit fields over time (an ADC reading, a pin, a counter).
+- **Hot reload.** On save of a sent file, changed words and their dependents
+  are resent.
+- **Live values.** Each register and VARIABLE named in a file: current target
+  value at line end, refreshed while the target is idle.
+- **Overview.** *Overview*: one panel, four tabs.
+  - Words: target dictionary, workspace, primitives by word set.
+  - Memory: memory map, user dictionary, stacks.
+  - Inspect: source, location, Thumb-2, memory of a word.
+  - Pins (Pico 2): traces of SIO.GPIO_IN/OUT, or the header with each pin's
+    function and level. Outputs toggle; inputs swap pull-up/pull-down.
+- **Scope.** *Open the Scope* or *Plot Word at Cursor*: variables, registers
+  or bit fields plotted over time.
 
-## Looking inside
+## Inspection
 
-- **Inspect.** *Inspect Word at Cursor* (Ctrl+Alt+I), or click a word in the
-  Words view: its source, its code read back from the board and decompiled,
-  its size and the memory it occupies. A register opens with its value and
-  fields.
-- **Memory.** *Show in Memory*: a map of the whole chip (flash, RAM, the
-  stacks, the dictionary used and free, the peripherals), then any range as
-  Forth records, labelled cells, bytes or disassembled code. Pointers are
-  links; the address box takes Forth (`HITS`, `' BLINK`, `HERE 64 -`). Cells
-  can be edited in place. The dictionary budget shows where the space went.
-- **Words view.** Every word on the board and in your libraries.
+- **Inspect.** *Inspect Word at Cursor* (Ctrl+Alt+I), or a word in the Words
+  view: the Overview's Inspect tab. Source, location, size, code read back
+  from the target as Thumb-2, memory. A register opens in the register
+  inspector: value and fields.
+- **Memory.** *Show in Memory*: any address as Forth records, labelled cells,
+  bytes or disassembly, with a close-up of the surrounding region.
+  - Areas: RAM, Flash, Registers.
+  - Pointers are links. The address box takes Forth (`HITS`, `' BLINK`,
+    `HERE 64 -`).
+  - Cells editable in place.
+  - Code view in code regions only.
+  - Register space: only registers safe to read are read. Excluded: FIFOs,
+    write-only registers, peripherals held in reset.
+- **Words view.** Words on the target, in the workspace and libraries,
+  builtins, registers.
 
 ## Notebooks
 
-*New Notebook* makes a `.fthnb` file: cells of Forth that run on the board, with
-their output and what each cell left on the stack shown under it. For learning,
-testing and write-ups.
+*New Notebook*: a `.fthnb` file. Cells of Forth executed on the target; each
+cell's output and resulting stack shown below it.
 
 ## Debugging and profiling
 
-These need the Debug Probe's SWD port and OpenOCD (see
-[getting-started.md](getting-started.md)).
+Requires the Debug Probe's SWD port and OpenOCD
+([getting-started.md](getting-started.md)).
 
-- **Debug (SWD).** Breakpoints in your Forth source; step word by word,
-  with the stack shown beside each word as it runs, and step back over what
-  was recorded. Variables and registers in the Variables view.
-- **Profile.** Samples the CPU while your program runs, and shades the source
-  by where the time went. The board keeps running.
+- **Debug (SWD).** Breakpoints in Forth source. Step per word, stack shown
+  per word; step back through recorded stops. Variables and registers in the
+  Variables view.
+- **Profile.** PC sampling while the program runs; source lines shaded by
+  time spent. The target keeps running.
 
-## No board
+## Host build
 
-*Use the Host Build* runs the kernel inside VS Code (built to WebAssembly).
-Everything that does not need real hardware works: the console, sending, the
-stack, inspect. Plug a board in and the console moves to it.
+*Use the Host Build*: the kernel in VS Code (WebAssembly). Console, send,
+stack, inspect: available. Hardware features: not available. The console
+switches to the target when one is connected.
 
 ## Commands
 
-| Command | What it does |
+| Command | Function |
 |---|---|
-| Connect / Disconnect | open or close the console on the board |
-| Choose Serial Port | pick the port when there is more than one |
-| Board Menu | the status bar item's menu |
-| Send File, Send Line or Selection | send source to the board |
+| Connect / Disconnect | open or close the console |
+| Choose Serial Port | select a port when more than one is present |
+| Board Menu | status bar item menu |
+| Send File, Send Line or Selection | send source to the target |
 | Stop | stop the running word |
-| Flash Firmware | write the firmware: by BOOTSEL drive, or through the probe |
+| Flash Firmware | write firmware: BOOTSEL drive or SWD |
 | Save Words to Flash | `SAVE`: keep the dictionary across resets |
-| Reset Target | restart the chip |
-| Show Console | bring the console forward |
-| Inspect Word, Inspect Word at Cursor | a word: the Overview's Inspect tab; a register: the register inspector |
-| Show in Memory | open the Memory view at a word or address |
-| Overview | the Overview panel |
-| Pins | the Overview's Pins tab, board view |
-| Open the Scope, Plot Word at Cursor | the scope |
-| New Notebook | a new `.fthnb` notebook |
+| Reset Target | reset the chip |
+| Show Console | show the console |
+| Inspect Word, Inspect Word at Cursor | word: Overview, Inspect tab; register: register inspector |
+| Show in Memory | Memory view at a word or address |
+| Overview | Overview panel |
+| Pins | Overview, Pins tab, board view |
+| Open the Scope, Plot Word at Cursor | scope |
+| New Notebook | new `.fthnb` notebook |
 | Debug (SWD) | start the debugger |
-| Profile…, Clear Profile | the profiler |
-| Use the Host Build | the WebAssembly kernel |
+| Profile…, Clear Profile | profiler |
+| Use the Host Build | WebAssembly kernel |
 
 ## forth.json
 
-Put it in the workspace folder. Every field is optional.
+In the workspace folder. All fields optional.
 
-| Field | What |
+| Field | Function |
 |---|---|
-| `board` | the board, as the Board view names it (`"Pico 2"`): picks its register names |
+| `board` | board name as in the Board view (`"Pico 2"`); selects register names |
 | `libraries` | folders searched for `\ INCLUDE` files and words, relative to `forth.json` |
-| `port` | the serial port (`"COM3"`); default: found by the probe's USB IDs |
+| `port` | serial port (`"COM3"`); default: found by the probe's USB VID/PID |
 | `baud` | default 115200 |
-| `main` | the file *Send File* sends when no Forth file is open |
-| `gdb` | the debugger's GDB server, `host:port` (default `localhost:3333`, OpenOCD, started for you) |
+| `main` | file sent by *Send File* when no Forth file is open |
+| `gdb` | GDB server, `host:port` (default `localhost:3333`, OpenOCD, started automatically) |
 
 ## Settings
 
-| Setting | Default | What |
+| Setting | Default | Function |
 |---|---|---|
 | `forth.port` | | serial port, when `forth.json` gives none (user settings only) |
-| `forth.board` | | the board whose register names are known with no board connected and no `forth.json` |
-| `forth.unknownWords` | on | warn about words the board would not know |
-| `forth.stackLens` | on | the stack lens |
+| `forth.board` | | board for register names with no target connected and no `forth.json` |
+| `forth.unknownWords` | on | warn about words unknown to the target |
+| `forth.stackLens` | on | stack lens |
 | `forth.hotReload` | on | hot reload |
 | `forth.liveValues` | on | live values |
-| `forth.gdbServer` | `localhost:3333` | the GDB server, when `forth.json` gives none |
-| `forth.startOpenocd` | on | start OpenOCD when attaching, if nothing listens on the GDB port |
-| `forth.openocd` | | your own command line for the GDB server (user settings only: a project cannot set it) |
+| `forth.gdbServer` | `localhost:3333` | GDB server, when `forth.json` gives none |
+| `forth.startOpenocd` | on | start OpenOCD on attach if nothing listens on the GDB port |
+| `forth.openocd` | | custom GDB server command line (user settings only) |
