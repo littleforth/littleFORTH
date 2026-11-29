@@ -14,7 +14,7 @@ function resolve(text, ix, board) {
   const c = ix.classify(t);
   if (c.kind === 'register') {
     const d = PD.load(board), p = d && d.byName.get(c.periph.name), r = p && p.regs.find(x => x.name === c.reg.name);
-    if (r && r.changesOnRead) return { error: `${t} changes when it is read: plotting it would disturb the program` };
+    if (r && r.changesOnRead) return { error: `${t} has read side effects: not plotted` };
     return { phrase: `${t} @`, label: t.toUpperCase() };
   }
   // REG.FIELD: PERIPH.REG.FIELD
@@ -26,7 +26,7 @@ function resolve(text, ix, board) {
     const r = p && p.regs.find(x => x.name === cr.reg.name);
     const f = r && r.fields.find(x => x.name.toUpperCase() === m[2].toUpperCase());
     if (f) {
-      if (r.changesOnRead) return { error: `${m[1]} changes when it is read` };
+      if (r.changesOnRead) return { error: `${m[1]} has read side effects` };
       return { phrase: `${m[1]} @`, label: t.toUpperCase(), shift: f.lsb, mask: f.width >= 32 ? 0xFFFFFFFF : (1 << f.width) - 1 };
     }
   }
@@ -72,7 +72,7 @@ function draw(){const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1
  if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr;}g.setTransform(dpr,0,0,dpr,0,0);
  const st=getComputedStyle(document.body),fg=st.color;g.clearRect(0,0,w,h);
  const L=56,R=12,T=12,Bm=24,pw=w-L-R,ph=h-T-Bm;
- if(!data.length||!traces.length){g.fillStyle=fg;g.globalAlpha=.5;g.font='13px sans-serif';g.fillText(traces.length?'waiting for the board…':'Add something to plot above.',L,T+20);g.globalAlpha=1;requestAnimationFrame(draw);return;}
+ if(!data.length||!traces.length){g.fillStyle=fg;g.globalAlpha=.5;g.font='13px sans-serif';g.fillText(traces.length?'waiting for target…':'Nothing plotted.',L,T+20);g.globalAlpha=1;requestAnimationFrame(draw);return;}
  const tEnd=data[data.length-1].t,tStart=tEnd-span;
  let lo=Infinity,hi=-Infinity;for(const s of data)if(s.t>=tStart)for(const v of s.v)if(v!==null){if(v<lo)lo=v;if(v>hi)hi=v;}
  if(lo===Infinity){lo=0;hi=1;}if(lo===hi){lo-=1;hi+=1;}const pad=(hi-lo)*.08;lo-=pad;hi+=pad;

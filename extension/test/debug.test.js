@@ -16,9 +16,18 @@ let qemu = true;
 try { execFileSync('qemu-system-arm', ['--version']); } catch { qemu = false; }
 const skip = (!qemu || !fs.existsSync(ELF)) && 'needs qemu-system-arm and build/an505.elf';
 const freeport = () => new Promise(res => { const s = net.createServer(); s.listen(0, '127.0.0.1', () => { const p = s.address().port; s.close(() => res(p)); }); });
+// something already answering on a port (an OpenOCD left running for a board)
+const listening = port => new Promise(res => { const c = net.connect(port, '127.0.0.1', () => { c.destroy(); res(true); }); c.once('error', () => res(false)); c.setTimeout(500, () => { c.destroy(); res(false); }); });
 const until = async (f, ms = 15000) => { const end = Date.now() + ms; while (!f()) { if (Date.now() > end) throw new Error('timed out: ' + f); await new Promise(r => setTimeout(r, 20)); } };
 
-test('break, step, stack beside the line, step back', { skip, timeout: 90000 }, async () => {
+// A memoryReference in an answer makes VS Code offer its own hex editor: the
+// Memory view is the place for memory (Show in Memory)
+test('no memory references in the debugger\'s answers', () => {
+  const src = fs.readFileSync(path.join(__dirname, '..', 'src', 'dap.js'), 'utf8');
+  assert.strictEqual(src.match(/memoryReference:/g), null);
+});
+
+test('break, step, stack beside the line, step back', { skip, timeout: 90000 }, async tc => {
   const sp = await freeport(), gp = await freeport();
   const q = spawn('qemu-system-arm', ['-M', 'mps2-an505', '-nographic', '-monitor', 'none',
     '-serial', `tcp:127.0.0.1:${sp},server=on,wait=on`, '-gdb', `tcp:127.0.0.1:${gp}`, '-kernel', ELF], { stdio: 'ignore' });
@@ -76,7 +85,9 @@ test('break, step, stack beside the line, step back', { skip, timeout: 90000 }, 
     await req('continue', { threadId: 1 });
     await until(() => /(^|[^0-9])9 ok/.test(S.term.out.replace(/\[[0-9;]*m/g, '')));
     await req('disconnect');
-    // profile: a word that spins; the samples land in it
+    // profile: a word that spins; the samples land in it. The profiler asks OpenOCD
+    // (port 6666) first: one running for a board would be sampled instead of QEMU
+    if (await listening(6666)) { tc.diagnostic('profile part skipped: an OpenOCD is running (port 6666); stop debugging the board and run again'); return; }
     fs.writeFileSync(file, ': SPIN ( n -- ) 0 DO 100 0 DO I DROP LOOP LOOP ;\n: WORK ( -- ) 30000 SPIN ;\n');
     await C['forth.sendFile']({ fsPath: file });
     const t = await C['forth.profile']('WORK');

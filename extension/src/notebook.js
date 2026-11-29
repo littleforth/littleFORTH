@@ -74,7 +74,7 @@ function register(vscode, context, forth, ensure) {
 
   sub(vscode.commands.registerCommand('forth.newNotebook', async () => {
     const data = new vscode.NotebookData([
-      new vscode.NotebookCellData(vscode.NotebookCellKind.Markup, '# A Forth notebook\nEach cell runs on the board. What it left on the stack is shown under it.', 'markdown'),
+      new vscode.NotebookCellData(vscode.NotebookCellKind.Markup, '# Forth notebook\nCells run on the target; each shows the stack it leaves.', 'markdown'),
       new vscode.NotebookCellData(vscode.NotebookCellKind.Code, ': SQ ( n -- n2 ) DUP * ;\n7 SQ .', 'forth'),
     ]);
     const nb = await vscode.workspace.openNotebookDocument('forth-notebook', data);

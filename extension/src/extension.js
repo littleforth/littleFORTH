@@ -46,8 +46,8 @@ async function menu() {
     c ? { label: '$(debug-disconnect) Disconnect', cmd: 'forth.disconnect' } : { label: '$(plug) Connect', cmd: 'forth.connect' },
     { label: '$(terminal) Show the console', cmd: 'forth.console' },
     ...(c ? [{ label: '$(graph-line) Scope', cmd: 'forth.plot' }, { label: '$(flame) Profile…', cmd: 'forth.profile' }, { label: '$(debug-alt) Debug', cmd: 'forth.debug' },
-      ...((BOARDS.get(forth.board) || {}).picture ? [{ label: '$(circuit-board) Show the board', cmd: 'forth.boardPicture' }] : []),
-      { label: '$(save) Save words to flash', cmd: 'forth.save' }, { label: '$(debug-restart) Reset the board', cmd: 'forth.reset' }] : []),
+      ...((BOARDS.get(forth.board) || {}).picture ? [{ label: '$(circuit-board) Pins', cmd: 'forth.boardPicture' }] : []),
+      { label: '$(save) SAVE to flash', cmd: 'forth.save' }, { label: '$(debug-restart) Reset target', cmd: 'forth.reset' }] : []),
     { label: '$(notebook) New notebook', cmd: 'forth.newNotebook' },
     { label: '$(zap) Flash firmware', cmd: 'forth.flash' },
   ];
@@ -67,7 +67,7 @@ async function connect() {
   const ok = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Forth: connecting' },
     () => forth.connect(spec, p.baud || 115200));
   if (!ok) {
-    const pick = await vscode.window.showWarningMessage('Forth: no board answered. Is it plugged in and running Forth?', 'Flash firmware', 'Choose port', 'Work without a board');
+    const pick = await vscode.window.showWarningMessage('Forth: no response on any serial port.', 'Flash firmware', 'Choose port', 'Work without a board');
     if (pick === 'Flash firmware') return flash();
     if (pick === 'Choose port') return choosePort();
     if (pick === 'Work without a board') return forth.connect('wasm');
@@ -78,7 +78,7 @@ async function connect() {
 async function choosePort() {
   let list = [];
   try { list = await F.ports(boardName()); } catch (e) { vscode.window.showErrorMessage(`Forth: can't list serial ports: ${e.message}`); return false; }
-  if (!list.length) { vscode.window.showErrorMessage('Forth: no serial ports. Is the board plugged in?'); return false; }
+  if (!list.length) { vscode.window.showErrorMessage('Forth: no serial ports found.'); return false; }
   const pick = await vscode.window.showQuickPick(list.map(x => ({ label: x.path, description: x.label })), { placeHolder: 'Serial port' });
   return pick ? forth.connect(pick.label, project().baud || 115200) : false;
 }
@@ -317,15 +317,25 @@ function activate(context) {
   cmd('forth.reset', reset);
   cmd('forth.flash', flash);
   const inspector = new (require('./inspector').Inspector)(vscode, forth, lang);
-  cmd('forth.inspect', x => inspector.open(x && x.word ? x.word : x));
-  const pic = new (require('./boardpic').BoardPicture)(vscode, forth, inspector);
-  cmd('forth.boardPicture', () => pic.open());
-  if (vscode.debug) require('./profileview').register(vscode, context, forth, lang, ensure, n => inspector.open(n));
+  // a word opens in the Overview's Inspect tab; a register in the inspector (bit fields, live, editable)
+  const inspect = async name => {
+    if (!name) { name = await vscode.window.showInputBox({ prompt: 'Inspect a word or register' }); if (!name) return; }
+    name = String(name).trim();
+    if (lang.index().classify(name).kind === 'register') return inspector.open(name);
+    return overview.open('Inspect', name.toUpperCase());
+  };
+  cmd('forth.inspect', x => inspect(x && x.word ? x.word : x));
+  cmd('forth.boardPicture', () => overview.open('Pins', null, 'Board'));
+  if (vscode.debug) require('./profileview').register(vscode, context, forth, lang, ensure, n => inspect(n));
   if (vscode.notebooks) require('./notebook').register(vscode, context, forth, ensure);
   const memory = new (require('./memory').Memory)(vscode, forth, lang, () => firmware());
   cmd('forth.memory', x => memory.open(x));
   if (vscode.debug) memory.session = require('./debugview').register(vscode, context, forth, con, lang, ensure);
   if (memory.session) memory.session.memory = memory;
+  const overview = new (require('./overview').Overview)(vscode, forth, lang, memory);
+  cmd('forth.overview', tab => overview.open(tab));
+  const stopped = memory.stopped.bind(memory);
+  memory.stopped = async () => { await stopped(); overview.draw(); };
   const scope = new (require('./scope').Scope)(vscode, forth, lang);
   cmd('forth.plot', x => scope.open(x && x.word ? x.word : typeof x === 'string' ? x : undefined));
   cmd('forth.plotAtCursor', () => {
@@ -336,7 +346,7 @@ function activate(context) {
   cmd('forth.inspectAtCursor', () => {
     const ed = vscode.window.activeTextEditor;
     const t = ed && lang.tokenAt(ed.document, ed.selection.active);
-    return inspector.open(t ? t.text : undefined);
+    return inspect(t ? t.text : undefined);
   });
   if (vscode.workspace.onDidSaveTextDocument) sub(vscode.workspace.onDidSaveTextDocument(hotReload));
   forth.on('state', st => { if (st === 'off' || st === 'lost') sent.clear(); });   // a new connection: the board may have lost them

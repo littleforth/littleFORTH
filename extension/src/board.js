@@ -346,7 +346,7 @@ async function readCells(link, addrs) {
   for (let i = 0; i < addrs.length; i += 7) {
     const batch = addrs.slice(i, i + 7);
     const t = (await x(link, 'BASE @ HEX ' + batch.map(a => `${(a >>> 0).toString(16).toUpperCase()} @ U.`).join(' ') + ' BASE !')).trim().split(/\s+/);
-    if (t.length < batch.length) throw new Error('memory could not be read back');
+    if (t.length < batch.length) throw new Error('memory read failed');
     cells.push(...t.slice(-batch.length).map(v => parseInt(v, 16) >>> 0));
   }
   return cells;
@@ -373,7 +373,7 @@ async function readStackHeld(link) {
   let items = [];
   if (s.depth) {
     const t = (await x(link, '. '.repeat(s.depth))).trim().split(/\s+/).slice(-s.depth);
-    if (t.length !== s.depth) throw new Error('the stack could not be read back');
+    if (t.length !== s.depth) throw new Error('stack read failed');
     items = t.reverse();
     let line = '';
     for (const v of items.map(v => parseInt(v, s.base))) {

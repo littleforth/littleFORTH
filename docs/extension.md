@@ -37,8 +37,11 @@ Stacks and Words), the console, one status bar item, and the commands below.
 - **Live values.** Every register and VARIABLE named in a file shows its
   current value on the board at the end of the line, updating while the board
   is idle.
-- **Board picture.** *Show the Board*: a drawing of the Pico 2 with each pin's
-  function and state, live. Click a pin to toggle it or see its registers.
+- **Overview.** *Overview*: one panel with tabs. Words (target dictionary,
+  workspace, primitives by word set), Memory (map, user dictionary, stacks),
+  Inspect (source, location, Thumb-2, memory for a word) and Pins (Pico 2:
+  traces of SIO.GPIO_IN/OUT, or the header with each pin's function and level;
+  outputs toggle, inputs swap pull).
 - **Scope.** *Open the Scope*, or *Plot Word at Cursor*: plot variables,
   registers or bit fields over time (an ADC reading, a pin, a counter).
 
@@ -66,7 +69,7 @@ testing and write-ups.
 These need the Debug Probe's SWD port and OpenOCD (see
 [getting-started.md](getting-started.md)).
 
-- **Debug the Board.** Breakpoints in your Forth source; step word by word,
+- **Debug (SWD).** Breakpoints in your Forth source; step word by word,
   with the stack shown beside each word as it runs, and step back over what
   was recorded. Variables and registers in the Variables view.
 - **Profile.** Samples the CPU while your program runs, and shades the source
@@ -74,7 +77,7 @@ These need the Debug Probe's SWD port and OpenOCD (see
 
 ## No board
 
-*Work Without a Board* runs the kernel inside VS Code (built to WebAssembly).
+*Use the Host Build* runs the kernel inside VS Code (built to WebAssembly).
 Everything that does not need real hardware works: the console, sending, the
 stack, inspect. Plug a board in and the console moves to it.
 
@@ -89,16 +92,17 @@ stack, inspect. Plug a board in and the console moves to it.
 | Stop | stop the running word |
 | Flash Firmware | write the firmware: by BOOTSEL drive, or through the probe |
 | Save Words to Flash | `SAVE`: keep the dictionary across resets |
-| Reset the Board | restart the chip |
+| Reset Target | restart the chip |
 | Show Console | bring the console forward |
-| Inspect Word, Inspect Word at Cursor | open a word in the inspector |
+| Inspect Word, Inspect Word at Cursor | a word: the Overview's Inspect tab; a register: the register inspector |
 | Show in Memory | open the Memory view at a word or address |
-| Show the Board | the board picture |
+| Overview | the Overview panel |
+| Pins | the Overview's Pins tab, board view |
 | Open the Scope, Plot Word at Cursor | the scope |
 | New Notebook | a new `.fthnb` notebook |
-| Debug the Board | start the debugger |
+| Debug (SWD) | start the debugger |
 | Profile…, Clear Profile | the profiler |
-| Work Without a Board | the WebAssembly kernel |
+| Use the Host Build | the WebAssembly kernel |
 
 ## forth.json
 

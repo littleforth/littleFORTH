@@ -63,13 +63,13 @@ class Forth extends EventEmitter {
     if (!named && this.noBoard) {
       try {
         await this.attach(await wasmLink(), 'wasm', baud);
-        this.emit('note', 'no board answered: Forth is running here in VS Code. Plug a board in and the console moves to it.');
+        this.emit('note', 'no target on any port: host build running in VS Code; the console switches when a board is connected.');
         this.watchForBoard(baud);
         return true;
       } catch (e) { last = e; }
     }
     this.set('off');
-    const why = !tries.length ? 'no serial port found: is the board plugged in?' : last ? last.message : 'no answer';
+    const why = !tries.length ? 'no serial port found' : last ? last.message : 'no answer';
     this.emit('note', `not connected: ${why}`);
     return false;
   }
@@ -152,7 +152,7 @@ class Forth extends EventEmitter {
           this.link = null;
           old.onOutput = null;
           await old.close(false);
-          this.emit('note', `a board answered on ${port}: the console is on it now (words typed in VS Code stay there)`);
+          this.emit('note', `target on ${port}: console switched (host-build words stay in the host build)`);
           await this.attach(lk, port, baud);
           return;
         }

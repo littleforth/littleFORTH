@@ -62,7 +62,7 @@ function register(context, session, env) {
           // a gdb in forth.json is a server you run yourself (the Connection panel's 'already running')
           if (!cmd && !env.project().gdb && conf().get('startOpenocd', true) && /^(localhost|127\.0\.0\.1)$/.test(host) && port === 3333) {
             const found = findOpenocd();
-            if (!found) throw new Error("OpenOCD not found: install the Pico SDK's (Raspberry Pi's build knows the RP2350), or start a GDB server yourself");
+            if (!found) throw new Error("OpenOCD not found: install the Pico SDK build (RP2350 support) or start a GDB server");
             cmd = openocdArgs(session.board(), found);
           }
           if (!cmd) return null;                                      // another server, set up by you
@@ -76,7 +76,7 @@ function register(context, session, env) {
           }
         },
         onStopped: ad => {
-          if (ad.halted && !ad.toldConsole) { ad.toldConsole = true; session.note(`paused at ${ad.where}: type a register (pc, tos), a word or an address here to read it; F5 continues`); }
+          if (ad.halted && !ad.toldConsole) { ad.toldConsole = true; session.note(`halted at ${ad.where}. Debug Console: register, word or address; F5 continues`); }
           session.debug = ad; session.show(); if (session.paused) session.paused(ad); if (session.memory) session.memory.stopped().catch(() => {}); if (session.periph) session.periph.stopped().catch(() => {});
         },
         note: s => session.note(s),

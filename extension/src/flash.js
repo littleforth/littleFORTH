@@ -24,9 +24,9 @@ function uf2Drives() {
 
 async function flashPico2(uf2) {
   const drives = uf2Drives();
-  if (!drives.length) throw new Error('no RP2350 drive: hold BOOTSEL while plugging the Pico 2 in, then try again');
+  if (!drives.length) throw new Error('no RP2350 boot drive: connect the Pico 2 with BOOTSEL held');
   fs.copyFileSync(uf2, path.join(drives[0], path.basename(uf2)));
-  return `copied ${path.basename(uf2)} to ${drives[0]}; the Pico 2 restarts`;
+  return `copied ${path.basename(uf2)} to ${drives[0]}; target reboots`;
 }
 
 // Without BOOTSEL: through the Debug Probe with OpenOCD (the same one the debugger
@@ -56,7 +56,7 @@ function flashPico2Swd(uf2, base, run = execFile) {
       try { fs.rmSync(dir, { recursive: true, force: true }); } catch { /* left in temp */ }
       const text = `${out || ''}${err || ''}`;
       if (e && !/verified \d+ bytes/i.test(text)) return reject(new Error(`OpenOCD: ${(text.split(/\r?\n/).filter(l => /Error/.test(l)).pop() || e.message).trim()}`));
-      resolve(`written through the Debug Probe and verified (${files.map(([, a]) => a).join(', ')}); the Pico 2 restarts`);
+      resolve(`written through the Debug Probe and verified (${files.map(([, a]) => a).join(', ')}); target reboots`);
     });
   });
 }
@@ -75,7 +75,7 @@ function flashOpenocd(hex, base, name, run = execFile, block = null) {
     run(base[0], argv, { timeout: 120000 }, (e, out, err) => {
       const text = `${out || ''}${err || ''}`;
       if (e || (text.match(/Verified OK/gi) || []).length < (block ? 3 : 1)) return reject(new Error(`OpenOCD: ${(text.split(/\r?\n/).filter(l => /Error/.test(l)).pop() || (e && e.message) || 'not verified').trim()}`));
-      resolve(`written through the probe${block ? ' with the library block' : ''} and verified; the ${name} restarts`);
+      resolve(`programmed via SWD${block ? ' with the library block' : ''} and verified; ${name} reset`);
     });
   });
 }

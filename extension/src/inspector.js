@@ -59,12 +59,12 @@ const msg = m => `data-msg="${esc(JSON.stringify(m))}"`;
 function wordHtml(w, uses) {
   const where = [];
   if (w.source) where.push(`<a ${msg({ cmd: 'open', path: w.source.path, line: w.source.line })}>${esc(path.basename(w.source.path))}:${w.source.line + 1}</a>`);
-  if (w.kind === 'builtin') where.push(`built in${w.group ? ' · ' + esc(w.group) : ''}${w.inline ? ' · copied inline' : ''}`);
+  if (w.kind === 'builtin') where.push(`primitive${w.group ? ' · ' + esc(w.group) : ''}${w.inline ? ' · copied inline' : ''}`);
   if (w.lo !== undefined) where.push(`code $${hex8(w.lo)} · ${w.hi - w.lo} bytes`);
   if (w.onBoard) where.push(`<a ${msg({ cmd: 'memory', name: w.kind === 'builtin' ? "' " + w.name : w.name })}>Show in Memory</a>`);
   if (w.older) where.push(`<span class="warn">${w.older} older version${w.older > 1 ? 's' : ''} still on the board</span>`);
   const link = n => `<a ${msg({ cmd: 'inspect', name: n })}>${esc(n)}</a>`;
-  const src = w.source ? `<pre>${esc(w.source.text)}</pre>` : `<p class="meta">${w.kind === 'builtin' ? 'Built into the kernel.' : 'No source in your files or libraries.'}</p>`;
+  const src = w.source ? `<pre>${esc(w.source.text)}</pre>` : `<p class="meta">${w.kind === 'builtin' ? 'primitive (kernel)' : 'no source'}</p>`;
   const dis = w.rows.length ? `<table><tr><th>Address</th><th>Code</th><th>Forth</th></tr>${w.rows.map(r =>
     `<tr><td class="a">${hex8(r.addr)}</td><td>${esc(r.ins)}</td><td class="f">${r.forth && /^[^\s]+$/.test(r.forth) && !r.forth.startsWith('$') ? link(r.forth) : esc(r.forth || '')}</td></tr>`).join('')}</table>`
     : `<p class="meta">${esc(w.why || 'Nothing to decompile.')}</p>`;
@@ -75,8 +75,8 @@ ${w.help ? `<p>${esc(w.help)}</p>` : ''}
 <div class="cols">
  <div><h3>Source</h3>${src}
   <h3>Calls</h3><p>${w.calls.length ? w.calls.map(link).join(' ') : '<span class="meta">—</span>'}</p>
-  <h3>Used by</h3><p>${uses.length ? uses.map(u => link(u.name)).join(' ') : '<span class="meta">nothing in your files</span>'}</p></div>
- <div><h3>On the board</h3>${dis}</div>
+  <h3>Used by</h3><p>${uses.length ? uses.map(u => link(u.name)).join(' ') : '<span class="meta">none</span>'}</p></div>
+ <div><h3>Target dictionary</h3>${dis}</div>
 </div>
 <p><button ${msg({ cmd: 'again' })}>Read again</button></p>`);
 }
@@ -86,7 +86,7 @@ function registerHtml(r) {
   // writable: the register says so, or one of its fields does
   const wr = v !== null && (/w/.test(r.access || '') || (!r.access && (r.fields || []).some(f => /w/.test(f[3]))));
   const bits = v === null ? '' : `<div class="bits${wr ? ' wr' : ''}">${[...Array(32)].map((_, i) => `<div class="n">${31 - i}</div>`).join('')}${[...Array(32)].map((_, i) => { const n = 31 - i, b = (v >>> n) & 1; return `<div class="${b ? 'on' : ''}"${wr ? ` data-bit="${n}" data-v="${b ^ 1}" title="click: set bit ${n} to ${b ^ 1}"` : ''}>${b}</div>`; }).join('')}</div>`;
-  const whole = wr ? `<p><input id="whole" value="$${hex8(v)}"> <button id="wholew">Write</button> <span class="meta">the whole register: $hex or decimal</span></p>` : '';
+  const whole = wr ? `<p><input id="whole" value="$${hex8(v)}"> <button id="wholew">Write</button> <span class="meta">whole register ($hex or decimal)</span></p>` : '';
   const fields = (r.fields || []).map(([name, lsb, width, acc, desc]) => {
     const fv = v === null ? null : width === 32 ? v >>> 0 : (v >>> lsb) & ((1 << width) - 1);
     const range = width === 1 ? `${lsb}` : `${lsb + width - 1}:${lsb}`;
@@ -167,7 +167,7 @@ class Inspector {
       const rd = pd && pd.regs.find(x => x.n === c.reg.name);
       const value = await this.read(c.reg.addr, { periph: c.periph.name, name: c.reg.name, addr: c.reg.addr >>> 0 });
       p.title = `${c.periph.name}.${c.reg.name}`;
-      p.webview.html = registerHtml({ name: `${c.periph.name}.${c.reg.name}`, addr: c.reg.addr, desc: (rd && rd.d) || c.reg.desc, access: rd && rd.a, fields: rd && rd.f, value, why: this.forth.connected ? 'not read: reading it would change it, it is write-only, or its peripheral is held in reset' : 'not connected' });
+      p.webview.html = registerHtml({ name: `${c.periph.name}.${c.reg.name}`, addr: c.reg.addr, desc: (rd && rd.d) || c.reg.desc, access: rd && rd.a, fields: rd && rd.f, value, why: this.forth.connected ? 'not read: read side effects, write-only, or peripheral in reset' : 'not connected' });
       return;
     }
     let w;

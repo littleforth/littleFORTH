@@ -22,7 +22,7 @@ In VS Code's Extensions view, search for **littleFORTH** and install it. Or take
 the `.vsix` from a [Release](https://github.com/littleforth/littleFORTH/releases)
 and use `...` > *Install from VSIX...*.
 
-No board yet? Run **Forth: Work Without a Board** from the Command Palette. The
+No board yet? Run **Forth: Use the Host Build** from the Command Palette. The
 kernel runs inside VS Code (built to WebAssembly), so you can type Forth straight
 away. When a board is plugged in, the same console moves to it.
 

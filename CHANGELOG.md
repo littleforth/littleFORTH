@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.6.0
 
 - Stack underflow inside a compiled word is caught (?-4) before anything
   outside the stack is written.
@@ -13,6 +13,19 @@
 - Extension: a project's `forth.json` can no longer start a program
   (`run:`); `forth.port` and `forth.openocd` are user settings only; the
   extension does not run in untrusted folders.
+- Extension: an Overview panel with tabs: Words (target dictionary,
+  workspace, primitives by word set, in collapsible groups), Memory (map,
+  user dictionary, stacks), Inspect (source, location, Thumb-2 and memory of
+  a word) and Pins (traces of SIO GPIO_IN/OUT, or the Pico 2 header with each
+  pin's function and level; outputs toggle, inputs swap pull). Words open in
+  its Inspect tab; *Pins* replaces the board picture.
+- Extension: the Memory view switches between RAM, Flash and Registers, with
+  a close-up of the region around the address. The Code lens is off outside
+  code regions. In register space only registers safe to read are read: not
+  FIFOs, write-only registers or peripherals held in reset.
+- Extension: debugger Variables fixed (register rows expand; data stack
+  columns aligned); no hex editor links.
+- Extension: technical wording in commands, views and messages.
 - The firmware changed: a dictionary SAVEd with an earlier firmware is not
   loaded by this one.
 

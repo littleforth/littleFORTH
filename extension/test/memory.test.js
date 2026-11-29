@@ -97,14 +97,35 @@ test('the firmware file: the kernel in RAM is read from its copy in flash', { sk
   assert.ok(rd(0x20003084, 4).every(b => b === null), 'the dictionary is not in the file');
 });
 
+test('register space: only registers safe to read are read', async () => {
+  const mem = { board: () => 'Pico 2', rawCells: M.Memory.prototype.rawCells, cells: M.Memory.prototype.cells };
+  const asked = [];
+  const src = { cells: async as => { asked.push(...as); return as.map(() => 0); } };
+  const PD = require('../src/periphdata');
+  const d = PD.load('Pico 2');
+  const uart = d.byName.get('UART0');
+  const dr = uart.regs.find(r => r.name === 'UARTDR'), fr = uart.regs.find(r => r.name === 'UARTFR');
+  const rs = d.resets.get('UART0');
+  asked.length = 0;
+  const v = await mem.cells(src, [dr.addr, fr.addr]);
+  assert.ok(!asked.includes(dr.addr >>> 0), 'UARTDR (a FIFO) not read');
+  assert.ok(asked.includes(rs.addr >>> 0), 'the reset register read first');
+  assert.strictEqual(v[0], undefined);
+  assert.strictEqual(v[1], 0, 'UARTFR read');
+});
+
 test('the close-up: the region shown and its neighbours, named, HERE inside', () => {
   const ctx = { here: 0x20002284, recs: [{ h: 0x20002188, name: 'X', lo: 0x20002190, hi: 0x20002284 }] };
   const html = M.mapHtml('Pico 2', ctx, 0x20002204, null);
-  const zoom = html.slice(html.indexOf('close-up'));
+  const zoom = html.slice(html.indexOf('class="zbar"'));
   assert.match(zoom, /zseg dict cur[^]*<span>dictionary<\/span><small>64 KB/);
   assert.match(zoom, /recovery point/);
   assert.match(zoom, /kernel: variables/);
   assert.match(zoom, /title="HERE \$20002284"/);
-  assert.match(zoom, /not to scale/);
-  assert.strictEqual(M.mapHtml('Pico 2', ctx, 0xD0000010, null).includes('close-up'), false, 'none outside the map');
+  assert.match(html, /not to scale/);
+  assert.strictEqual(M.mapHtml('Pico 2', ctx, 0x30000000, null).includes('class="zbar"'), false, 'none outside the map');
+  const regs = M.mapHtml('Pico 2', ctx, 0xD0000010, null);
+  assert.match(regs, /data-area="Peripherals" class="on">Registers/, 'a register: the Registers switch on');
+  assert.match(regs, /zseg per cur[^]*<span>SIO<\/span>/, 'the peripheral named in the close-up');
+  assert.match(regs, /<b>SIO\.[A-Z_0-9]+<\/b>/, 'the register named');
 });

@@ -60,10 +60,15 @@ test('console: prompt with the stack, lines run, errors shown', { skip }, async 
     vscode.workspace.textDocuments = [stub.doc(f)];
     await stub.commands['forth.reindex']();
     await stub.commands['forth.inspect']('SQ');
-    const html = stub.panels[stub.panels.length - 1].webview.html;
-    assert.match(html, /DUP \* 1\+ ;/);
-    assert.match(html, /Used by[^]*CUBE/);
-    assert.match(html, /older version still on the board/);
+    const ovp = stub.panels.find(p => p.id === 'forth.overview');
+    await ovp.click({ ready: true });
+    assert.ok(ovp.posts.some(m => m.show === 'Inspect' && m.word === 'SQ'));
+    await ovp.click({ inspect: 'SQ' });                  // what the tab asks for
+    await until(() => ovp.posts.some(m => m.inspect && m.inspect.name === 'SQ'));
+    const w = ovp.posts.find(m => m.inspect && m.inspect.name === 'SQ').inspect;
+    assert.match(w.source.text, /DUP \* 1\+ ;/);
+    assert.ok(w.used.includes('CUBE'), JSON.stringify(w.used));
+    assert.ok(w.older >= 1, 'an older version still on the board');
     // live values: a VARIABLE on a visible line shows its value
     fs.writeFileSync(f, 'VARIABLE COUNTER\n: BUMP 1 COUNTER +! ;\n');
     await stub.commands['forth.sendFile'](vscode.Uri.file(f));
@@ -80,8 +85,7 @@ test('console: prompt with the stack, lines run, errors shown', { skip }, async 
     const lastMain = () => [...mp.posts].reverse().find(m => m.main !== undefined);
     await until(() => lastMain() && /COUNTER/.test(lastMain().main));
     assert.match(lastMain().main, /VARIABLE[^]*>42 </);
-    assert.match(lastMain().status, /read through the console/);
-    assert.ok(mp.posts.some(m => /Dictionary/.test(m.budget || '')), 'the dictionary budget');
+    assert.match(lastMain().status, /via console/);
     assert.ok(mp.posts.some(m => /RAM|No memory map/.test(m.map || '')), 'the map (the host build has none)');
     await mp.click({ lens: 'cells' });
     await until(() => /Points at/.test(lastMain().main));
@@ -96,6 +100,13 @@ test('console: prompt with the stack, lines run, errors shown', { skip }, async 
     await mp.click({ go: 'NOPE' });
     assert.ok(mp.posts.some(m => m.bad && /NOPE: not a word/.test(m.status)));
     mp.dispose();
+    // a word opens in the Overview's Inspect tab, not a panel of its own
+    await stub.commands['forth.inspect']('counter');
+    const ov = stub.panels.find(p => p.id === 'forth.overview');
+    assert.ok(ov, 'the Overview opened');
+    await ov.click({ ready: true });
+    assert.ok(ov.posts.some(m => m.show === 'Inspect' && m.word === 'COUNTER'), 'on its Inspect tab, the word asked for');
+    assert.ok(!stub.panels.some(p => p.id === 'forth.inspect'), 'no old Inspect panel');
     // scope: a VARIABLE plotted, and a phrase
     await stub.commands['forth.plot']('COUNTER');
     const sp = stub.panels[stub.panels.length - 1];

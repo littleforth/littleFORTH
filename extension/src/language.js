@@ -141,11 +141,11 @@ function describe(c, tok) {
     case 'register':
       code(`${c.periph.name}.${c.reg.name} = ${model.hex(c.reg.addr)}`);
       if (c.reg.desc) md.appendMarkdown(c.reg.desc + '\n\n');
-      md.appendMarkdown(`*${c.periph.name} base ${model.hex(c.periph.base)} + $${(c.reg.addr - c.periph.base).toString(16).toUpperCase()} · in the board's register table, no dictionary space*`);
+      md.appendMarkdown(`*${c.periph.name} base ${model.hex(c.periph.base)} + $${(c.reg.addr - c.periph.base).toString(16).toUpperCase()} · register table, no dictionary space*`);
       break;
     case 'periph':
       code(`${c.periph.name} = ${model.hex(c.periph.base)}`);
-      md.appendMarkdown(`*Peripheral base · ${c.periph.regs.size} registers in the board's table*`);
+      md.appendMarkdown(`*peripheral base · ${c.periph.regs.size} registers*`);
       break;
     case 'instance':
       code(`${tok.toUpperCase()} ${c.stack}`);

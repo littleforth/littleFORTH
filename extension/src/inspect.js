@@ -73,8 +73,8 @@ async function inspect(name, env) {
   if (c.kind === 'builtin') { out.name = c.name; out.stack = c.stack; out.help = c.help; out.group = c.group; out.inline = INLINE.includes(c.name); }
   else if (c.kind === 'word') { out.name = c.def.name; out.stack = c.def.stack; out.help = c.def.note; out.source = sourceOf(c.def); }
   const link = env.link;
-  if (!link) { out.why = 'not connected: connect to read it from the board'; return out; }
-  if (!link.interpreting) { out.why = 'the board is inside a definition: finish it (;) first'; return out; }
+  if (!link) { out.why = 'not connected'; return out; }
+  if (!link.interpreting) { out.why = 'compiling: end the definition (;)'; return out; }
   const builtins = await B.builtinAddrs(link);
   const w = await B.userWords(link);
   if (link.native === undefined) {        // the word list's temporary word, still in memory: Thumb-2 starts push {lr}
@@ -101,7 +101,7 @@ async function inspect(name, env) {
     code = mem.subarray(lo - alias - m.h);
   } else {
     const at = [...builtins].find(([, nm]) => nm.toUpperCase() === un);
-    if (!at) { out.why = c.kind === 'word' ? 'not on the board: send its file first' : 'no such word on the board'; return out; }
+    if (!at) { out.why = c.kind === 'word' ? 'not in the target dictionary (file not sent)' : 'not in the target dictionary'; return out; }
     out.onBoard = true; out.kind = 'builtin';
     lo = at[0];
     const later = [...builtins.keys()].filter(a => a > lo);
@@ -115,7 +115,7 @@ async function inspect(name, env) {
     out.dump = { addr: lo, bytes: code, head: 0 };
   }
   out.lo = lo; out.hi = hi;
-  if (token) { out.why = 'the host build runs token code, not Thumb-2: the memory is shown, not decompiled'; return out; }
+  if (token) { out.why = 'host build: token code, not Thumb-2; memory shown, not disassembled'; return out; }
   let rows = decode(code, lo);
   if (out.kind === 'word' && rows.length > 1) {          // the 2 bytes after the final pop {pc} pad to the next header
     const [a, , ins] = rows[rows.length - 2];

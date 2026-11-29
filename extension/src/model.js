@@ -89,7 +89,7 @@ function definitions(text, path, known) {
           const m = /^\s*(\([^)]*\))/.exec(raw.slice(nm.start + nm.text.length));
           if (m) stack = m[1];
         }
-        found.push([nm, stack]);
+        found.push([nm, stack, u]);
       }
     });
     if (!found.length) return;
@@ -98,11 +98,11 @@ function definitions(text, path, known) {
       above.unshift(ls[j].trim().slice(2));
     const cut = raw.indexOf(' \\ ');
     const trailing = cut >= 0 ? raw.slice(cut + 3).trim() : '';
-    for (const [nm, stack] of found) {
+    for (const [nm, stack, u] of found) {
       let note = above.join(' ') || trailing;
       if (note.toUpperCase().startsWith(nm.text.toUpperCase() + ' '))
         note = note.replace(/^\S+\s+(\([^)]*\)\s*)?/, '');
-      out[nm.text.toUpperCase()] = { name: nm.text, stack, note, path, line: i, col: nm.start };
+      out[nm.text.toUpperCase()] = { name: nm.text, stack, note, path, line: i, col: nm.start, def: u };
     }
   });
   Object.defineProperty(out, 'definers', { value: definers, enumerable: false });

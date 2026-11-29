@@ -12,6 +12,7 @@ const T = require('./thumb');
 const I = require('./inspect');
 const { rows: decode } = require('./thumbdis');
 const { esc, nonce } = require('./views');
+const PD = require('./periphdata');
 const MAPS = require('../boards').maps;
 
 const u32 = v => v >>> 0;
@@ -21,6 +22,8 @@ const CELLS = 128;            // bytes a page of cells (32 rows)
 const BYTES = 256;            // bytes a page of bytes (16 rows)
 const CODE = 128;             // bytes a page of code
 const RECS = 40;              // words a page of the Forth lens
+// the regions that hold Thumb-2 code (shortName)
+const CODE_PARTS = /^(boot|kernel|kernel \(exe\)|dictionary|save area)$/;
 const LENS_FN = { forth: 'lensForth', cells: 'lensCells', bytes: 'lensBytes', code: 'lensCode' };
 
 // ---- what memory holds (no board, no vscode: test/memory.test.js) ----
@@ -237,6 +240,7 @@ class Memory {
     else if (typeof what === 'string') text = what;
     else if (what && what.word) text = what.word;
     else if (what && what.variable && what.variable.memoryReference) text = '$' + String(what.variable.memoryReference).replace(/^0x/i, '');
+    else if (what && what.variable && /0x[0-9a-f]+/i.test(what.variable.value || '')) text = '$' + /0x([0-9a-f]+)/i.exec(what.variable.value)[1];
     if (!this.panel) {
       this.panel = vscode.window.createWebviewPanel('forth.memory', 'Memory', vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true });
       this.panel.onDidDispose(() => { this.panel = null; if (this.timer) clearInterval(this.timer); this.timer = null; });
@@ -259,7 +263,7 @@ class Memory {
     const ad = this.session && this.session.debug;
     if (ad && ad.halted && ad.d) {
       return {
-        kind: 'probe', status: `paused${ad.where ? ' at ' + ad.where : ''} · read through the probe`,
+        kind: 'probe', status: `halted${ad.where ? ' at ' + ad.where : ''} · via SWD`,
         read: (a, n) => ad.d.g.mem(a, n),
         write: (a, v) => { const b = Buffer.alloc(4); b.writeUInt32LE(u32(v)); return ad.d.g.writeMem(a, b); },
       };
@@ -267,17 +271,17 @@ class Memory {
     const f = this.forth, link = f.link;
     if (link && f.state === 'ready' && link.interpreting) {
       return {
-        kind: 'console', status: `${f.board || 'board'} running · read through the console`,
+        kind: 'console', status: `${f.board || 'target'} running · via console`,
         read: (a, n) => link.locked(() => B.readMem(link, a, n)),
         cells: addrs => link.locked(() => B.readCells(link, addrs)),
         write: async (a, v) => { const r = await link.locked(() => link.exchange(`$${hex(v)} $${hex(a)} !`, 5000)); if (r.error !== null) throw new Error(`! ? ${B.throwText(r.error)}`); },
       };
     }
-    if (link) return { kind: 'busy', status: f.state === 'busy' ? 'the board is running a word: read when it is back at the prompt' : 'the board is inside a definition: finish it (;) to read memory' };
+    if (link) return { kind: 'busy', status: f.state === 'busy' ? 'busy: executing' : 'compiling: end the definition (;)' };
     const fw = this.firmware && this.firmware();
     if (fw) {
       const rd = imageReader(fw, this.board());
-      return { kind: 'image', status: `no board · from the firmware file ${path.basename(fw)}`, read: async (a, n) => rd(a, n) };
+      return { kind: 'image', status: `offline · image ${path.basename(fw)}`, read: async (a, n) => rd(a, n) };
     }
     return null;
   }
@@ -285,7 +289,51 @@ class Memory {
   board() { return this.forth.board && this.forth.board !== 'Host build' ? this.forth.board : (this.lang.board ? this.lang.board() : this.forth.board); }
 
   // Cells at these addresses: numbers (undefined where unknown)
+  // Cells, as numbers (undefined: not read). In register space only known
+  // registers are read, and not those that change when read (FIFOs), write-only
+  // ones or a peripheral held in reset.
   async cells(src, addrs) {
+    if (!addrs.length) return [];
+    const rg = regArea(this.board());
+    const blk = a => rg && rg.parts.find(q => a >= q.lo && a < q.hi);
+    if (!rg || !addrs.some(a => blk(u32(a)))) return this.rawCells(src, addrs);
+    const d = PD.load(this.board());
+    const ok = new Map(), held = new Map();
+    for (const a0 of addrs) {
+      const a = u32(a0), p = blk(a);
+      if (!p) { ok.set(a, true); continue; }
+      const r = p.regs.find(x => u32(x.addr) === a);
+      ok.set(a, !!r && !r.changesOnRead && r.access !== 'w');
+      const rs = d && d.resets && d.resets.get(p.name);
+      if (rs) held.set(p.name, rs);
+    }
+    const rsAddrs = [...new Set([...held.values()].map(x => u32(x.addr)))];
+    const rsVals = new Map(rsAddrs.map((a, i) => [a, null]));
+    if (rsAddrs.length) (await this.rawCells(src, rsAddrs)).forEach((v, i) => rsVals.set(rsAddrs[i], v));
+    for (const a0 of addrs) {
+      const a = u32(a0), p = blk(a), rs = p && held.get(p.name);
+      if (!rs) continue;
+      const v = rsVals.get(u32(rs.addr));
+      if (v === undefined || v === null || ((v >>> rs.bit) & 1)) ok.set(a, false);
+    }
+    const safe = addrs.map(u32).filter(a => ok.get(a));
+    const vals = safe.length ? await this.rawCells(src, safe) : [];
+    const got = new Map(safe.map((a, i) => [a, vals[i]]));
+    return addrs.map(a => got.get(u32(a)));
+  }
+
+  // n bytes from addr; in register space through cells(), so unsafe registers are not read
+  async bytesSafe(src, addr, n) {
+    const rg = regArea(this.board());
+    if (!rg || !rg.parts.some(q => addr < q.hi && addr + n > q.lo)) return src.read(addr, n);
+    const lo = addr & ~3, as = [];
+    for (let a = lo; a < addr + n; a += 4) as.push(u32(a));
+    const vs = await this.cells(src, as), out = [];
+    vs.forEach(v => { for (let k = 0; k < 4; k++) out.push(v === undefined ? null : (v >>> (8 * k)) & 0xFF); });
+    return out.slice(addr - lo, addr - lo + n);
+  }
+
+  async rawCells(src, addrs) {
     if (!addrs.length) return [];
     if (src.cells) return src.cells(addrs.map(u32));
     const out = [];
@@ -398,6 +446,14 @@ class Memory {
       return this.draw();
     }
     if (m.goto !== undefined) return this.go('$' + hex(m.goto));
+    if (m.area) {
+      const ar = m.area === 'Peripherals' ? regArea(this.board()) : areas(this.board()).find(a => a.name === m.area);
+      if (!ar) return;
+      const was = this.lastIn && this.lastIn[m.area];
+      const start = ar.parts.find(q => !q.gap && shortName(q.name) === (m.area === 'RAM' ? 'dictionary' : 'kernel')) || ar.parts.find(q => !q.gap);
+      return this.go('$' + hex(was !== undefined ? was : start.lo));
+    }
+    if (m.map) return this.vscode.commands.executeCommand('forth.overview', 'Memory');
     if (m.back) {
       const b = this.back.pop();
       if (b) Object.assign(this, b);
@@ -435,9 +491,16 @@ class Memory {
       const src = this.source();
       const board = this.board();
       const ctx = await this.context(src);
-      const top = { map: mapHtml(board, ctx, this.target, this.forth), budget: budgetHtml(ctx, this.forth), back: this.back.length > 0, lens: this.lens, live: this.live, text: this.text };
+      const rg = this.target === null ? null : regArea(board);
+      const ar = this.target === null ? null : (rg && rg.parts.some(q => !q.gap && this.target >= q.lo && this.target < q.hi)) ? rg : areas(board).find(a => a.name !== 'Peripherals' && this.target >= a.lo && this.target < a.hi);
+      if (ar) (this.lastIn = this.lastIn || {})[ar.name] = this.target;
+      // the Code lens only where there is code: not registers, tables, stacks or buffers
+      const part = ar && ar.parts.find(q => this.target >= q.lo && this.target < q.hi);
+      const noCode = !!(ar && (ar.name === 'Peripherals' || !part || part.gap || !CODE_PARTS.test(shortName(part.name))));
+      if (noCode && this.lens === 'code') { this.lens = 'cells'; this.addr = null; }
+      const top = { map: mapHtml(board, ctx, this.target, this.forth), back: this.back.length > 0, lens: this.lens, live: this.live, text: this.text, nocode: noCode };
       if (!src || src.kind === 'busy') {
-        this.post({ ...top, status: src ? src.status : 'not connected, and no firmware file for this board: connect a board', bad: !src, ...(src ? {} : { main: '', pins: '' }) });
+        this.post({ ...top, status: src ? src.status : 'not connected; no firmware image for this board', bad: !src, ...(src ? {} : { main: '', pins: '' }) });
         return;
       }
       if (ctx.recs.length && src.kind !== 'image') await this.bodies(src, ctx, ctx.recs);
@@ -539,7 +602,7 @@ class Memory {
 
   // Bytes: hex and ASCII
   async lensBytes(src, ctx, seen) {
-    const raw = await src.read(this.addr, BYTES);
+    const raw = await this.bytesSafe(src, this.addr, BYTES);
     const rows = [];
     for (let o = 0; o < BYTES; o += 16) {
       const a = u32(this.addr + o);
@@ -578,7 +641,7 @@ class Memory {
   }
 }
 
-// ---- the map and the budget (HTML) ----
+// ---- the strip around the address shown (HTML) ----
 
 function mapHtml(board, ctx, target, forth) {
   const as = areas(board);
@@ -589,29 +652,46 @@ function mapHtml(board, ctx, target, forth) {
   const top = m && Object.entries(m.cells).find(([, n]) => /^data stack: the top/.test(n));
   if (top && forth && forth.stack) marks.push({ a: Number(top[0]) - 4 * forth.stack.items.length, name: 'data stack' });
   if (target !== null && target !== undefined) marks.push({ a: target, name: 'shown', you: true });
-  return as.map(ar => {
-    const span = ar.hi - ar.lo;
-    const segs = ar.parts.map(p => {
-      const w = Math.max(0.6, (100 * (p.hi - p.lo)) / span);
-      let fill = '';
-      if (p.name === 'RAM: the dictionary' && ctx.here !== null && ctx.here >= p.lo && ctx.here <= p.hi && ctx.recs.length) {
-        const used = (100 * (ctx.here - p.lo)) / (p.hi - p.lo);
-        fill = `<i style="width:${used.toFixed(2)}%"></i>`;
-      }
-      return `<div class="seg ${p.gap ? 'gap' : kindOf(p.name)}" style="flex:${w.toFixed(3)} 0 0" data-goto="${p.lo}" title="${esc(shortName(p.name))}: ${esc(p.name)} · $${hex8(p.lo)}–$${hex8(p.hi - 1)} · ${size(p.hi - p.lo)}">${fill}</div>`;
-    }).join('');
-    const ms = marks.filter(k => k.a >= ar.lo && k.a < ar.hi).map(k => `<b class="mk${k.you ? ' you' : ''}${(k.a - ar.lo) / span > 0.8 ? ' r' : ''}" style="left:${((100 * (k.a - ar.lo)) / span).toFixed(3)}%" title="${esc(k.name)} $${hex8(k.a)}"></b>`).join('');
-    return `<div class="area"><span class="an">${ar.name}</span><div class="bar">${segs}${ms}</div><span class="meta">${size(span)}</span></div>`;
-  }).join('') + zoomHtml(as, target, marks)
-    + `<div class="meta legend">${as.filter(a => a.name !== 'Peripherals').map(a => `<b>${a.name}</b> ${a.parts.filter(p => !p.gap).map(p => `<a data-goto="${p.lo}" title="${esc(p.name)}"><span class="sw ${kindOf(p.name)}"></span>${esc(shortName(p.name))}</a>`).join(' ')}`).join('<br>')}</div>`;
+  const rg = regArea(board);
+  const has = t => t !== null && t !== undefined;
+  const inRegs = has(target) && rg && rg.parts.some(q => !q.gap && target >= q.lo && target < q.hi);
+  const ar = !has(target) ? null : inRegs ? rg : as.find(a => a.name !== 'Peripherals' && target >= a.lo && target < a.hi);
+  const ORDER = { RAM: 0, Flash: 1, Peripherals: 2 };
+  const tabs = [...as.filter(a => a.name !== 'Peripherals'), ...(rg ? [rg] : [])].sort((x, y) => (ORDER[x.name] ?? 9) - (ORDER[y.name] ?? 9));
+  const sw = `<span class="tabs">${tabs.map(a => `<button data-area="${a.name}" class="${ar && ar.name === a.name ? 'on' : ''}">${a.name === 'Peripherals' ? 'Registers' : a.name}</button>`).join('')}</span>`;
+  const zoom = zoomHtml(as, target, marks, ctx, inRegs ? rg : null);
+  const p = ar && ar.parts.find(q => target >= q.lo && target < q.hi);
+  let where = '';
+  if (p && inRegs) {
+    const r = p.regs.find(x => x.addr === target) || p.regs.find(x => target >= x.addr && target < x.addr + 4);
+    where = `<div class="where meta"><span class="mono hi">$${hex8(target)}</span> ${r ? `<b>${esc(p.label)}.${esc(r.name)}</b>` : `<b>${esc(p.label)}</b> +${target - p.lo}`}</div>`;
+  } else if (p) where = `<div class="where meta"><span class="mono hi">$${hex8(target)}</span> <b>${esc(p.gap ? 'unused ' + ar.name : shortName(p.name))}</b> +${target - p.lo}</div>`;
+  return `<div class="strip"><div class="shead">${sw}<span class="meta">${zoom ? 'neighbourhood' : ''}</span><span class="grow"></span>${zoom ? '<span class="meta">not to scale</span>' : ''}</div>${zoom}${where}</div>`;
+}
+
+// The chip's registers as an area: one block per peripheral (from the SVD data),
+// neighbours side by side (the space between is left out). null without register data.
+function regArea(board) {
+  let d = null;
+  try { d = PD.load(board); } catch { d = null; }
+  if (!d || !d.list || !d.list.length) return null;
+  const ps = [...d.list].sort((a, b) => a.base - b.base);
+  const parts = [];
+  ps.forEach((p, k) => {
+    const top = p.regs.reduce((m, r) => Math.max(m, r.addr + 4), p.base + 4);
+    const next = ps[k + 1] ? ps[k + 1].base : Infinity;
+    const hi = Math.min(next, p.base + Math.ceil((top - p.base) / 0x1000) * 0x1000);
+    parts.push({ name: p.name, label: p.name, kind: 'per', lo: p.base, hi, regs: p.regs });
+  });
+  return { name: 'Peripherals', lo: parts[0].lo, hi: parts[parts.length - 1].hi, parts };
 }
 
 // The close-up: the region holding the address shown and three either side, each
 // block named and sized inside it. Not to scale (a 4-byte cell beside 440 KB free
 // would vanish): widths grow with the log of the size. Markers sit in their block.
-function zoomHtml(as, target, marks) {
+function zoomHtml(as, target, marks, ctx, regs) {
   if (target === null || target === undefined) return '';
-  const ar = as.find(a => a.name !== 'Peripherals' && target >= a.lo && target < a.hi);
+  const ar = regs || as.find(a => a.name !== 'Peripherals' && target >= a.lo && target < a.hi);
   if (!ar) return '';
   const i = ar.parts.findIndex(p => target >= p.lo && target < p.hi);
   if (i < 0) return '';
@@ -619,15 +699,17 @@ function zoomHtml(as, target, marks) {
   const segs = parts.map(p => {
     const n = p.hi - p.lo;
     const w = Math.max(3, Math.log2(Math.max(4, n)));
-    // markers: a line where each is; their names on a line of their own, below the size
     const inside = marks.filter(k => k.a >= p.lo && k.a < p.hi);
     const ms = inside.map(k => `<b class="mk${k.you ? ' you' : ''}" style="left:${((100 * (k.a - p.lo)) / n).toFixed(2)}%" title="${esc(k.name)} $${hex8(k.a)}"></b>`).join('');
     const names = inside.length ? `<em>▸ ${inside.map(k => esc(k.name)).join(' · ')}</em>` : '';
     const cur = p === ar.parts[i] ? ' cur' : '';
-    return `<div class="zseg ${p.gap ? 'gap' : kindOf(p.name)}${cur}" style="flex:${w.toFixed(2)} 0 0" data-goto="${p.lo}" title="${esc(p.name)} · $${hex8(p.lo)}–$${hex8(p.hi - 1)}${inside.map(k => ` · ${esc(k.name)} $${hex8(k.a)}`).join('')}">`
-      + `<span>${esc(p.gap ? 'unused' : shortName(p.name))}</span><small>${size(n)} · $${hex(p.lo)}</small>${names}${ms}</div>`;
+    // the dictionary fills from its start up to HERE
+    const used = ctx && p.name === 'RAM: the dictionary' && ctx.here !== null && ctx.here >= p.lo && ctx.here <= p.hi ? ctx.here - p.lo : null;
+    const fill = used === null ? '' : `<i style="width:${Math.max(1, (100 * used) / n).toFixed(2)}%"></i>`;
+    return `<div class="zseg ${p.gap ? 'gap' : p.kind || kindOf(p.name)}${cur}${used === null ? '' : ' fill'}" style="flex:${w.toFixed(2)} 0 0" data-goto="${p.lo}" title="${esc(p.name)} · $${hex8(p.lo)}–$${hex8(p.hi - 1)}${inside.map(k => ` · ${esc(k.name)} $${hex8(k.a)}`).join('')}">`
+      + `${fill}<span>${esc(p.gap ? 'unused' : p.label || shortName(p.name))}</span><small>${size(n)} · $${hex(p.lo)}${used === null ? '' : ' · ' + size(used) + ' used'}</small>${names}${ms}</div>`;
   }).join('');
-  return `<div class="area zoom"><span class="an">close-up</span><div class="zbar">${segs}</div><span class="meta">not to scale</span></div>`;
+  return `<div class="zbar">${segs}</div>`;
 }
 
 // A region's name in a word or two, for the legend (the full one is its tooltip).
@@ -661,61 +743,72 @@ function size(n) {
   return `${n} B`;
 }
 
-function budgetHtml(ctx, forth) {
-  if (!ctx.recs.length) return '';
-  const known = forth.dict ? forth.dict.size : ctx.dict ? ctx.dict.hi - ctx.dict.lo : null;
-  const b = budget(ctx.recs, known === null ? ctx.recs.reduce((s, r) => s + r.hi - r.h, 0) : known);
-  const segs = b.words.map((w, i) => `<div class="${w.copies > 1 ? 'dupw' : i % 2 ? 'w2' : 'w1'}" style="flex:${w.bytes} 0 0" data-inspect="${esc(w.name)}" title="${esc(w.name)}: ${w.bytes} B${w.copies > 1 ? `, ${w.copies} copies` : ''}"></div>`).join('');
-  const dups = b.words.filter(w => w.copies > 1).map(w => `<a data-inspect="${esc(w.name)}">${esc(w.name)} ×${w.copies}</a> ${w.bytes - w.last} B`).join(', ');
-  return `<div class="area"><span class="an">Dictionary</span><div class="bar budget">${segs}<div class="free" style="flex:${Math.max(0, b.size - b.used)} 0 0" title="free: ${size(b.size - b.used)}"></div></div><span class="meta">${size(b.used)}${known === null ? ' used' : ' of ' + size(b.size)}</span></div>`
-    + `<div class="meta legend">${b.words.length} words${dups ? ` · older copies: ${dups} (freed by FORGET, not in the kernel yet)` : ''}</div>`;
-}
-
 function pageHtml() {
   const n = nonce();
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${n}';">
 <style>
-body{font-family:var(--vscode-font-family);font-size:var(--vscode-font-size);color:var(--vscode-foreground);padding:8px 16px}
-.meta{color:var(--vscode-descriptionForeground)}.warn{color:var(--vscode-editorWarning-foreground)}.bad{color:var(--vscode-errorForeground)}
-h3{font-size:11px;text-transform:uppercase;letter-spacing:.05em;font-weight:700;margin:14px 0 4px;color:var(--vscode-descriptionForeground)}
-a{color:var(--vscode-textLink-foreground);cursor:pointer;text-decoration:none}a:hover{text-decoration:underline}a.weak{color:var(--vscode-descriptionForeground)}
-.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-bottom:6px}
-input{background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,var(--vscode-widget-border,transparent));font-family:var(--vscode-editor-font-family);padding:3px 6px}
-#text{width:18em}
-button{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);border:none;padding:4px 10px;cursor:pointer;border-radius:2px}
-button:hover{background:var(--vscode-button-secondaryHoverBackground)}button:disabled{opacity:.4;cursor:default}
-.tabs button.on{background:var(--vscode-button-background);color:var(--vscode-button-foreground)}
-.area{display:flex;align-items:center;gap:8px;margin:3px 0}.an{width:6.5em;font-size:11px;color:var(--vscode-descriptionForeground)}
-.zbar{flex:1;display:flex;height:58px;gap:2px;margin:8px 0 4px}
-.zseg{position:relative;overflow:hidden;cursor:pointer;border-radius:2px;padding:4px 6px;display:flex;flex-direction:column;justify-content:center;min-width:0}
-.zseg span,.zseg small{color:var(--vscode-editor-foreground);text-shadow:0 0 3px var(--vscode-editor-background),0 0 2px var(--vscode-editor-background);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.zseg span{font-weight:600;font-size:12px}.zseg small{font-size:10px;font-family:var(--vscode-editor-font-family)}
-.zseg.cur{outline:2px solid var(--vscode-focusBorder);outline-offset:-2px}.zseg:hover{outline:1px solid var(--vscode-focusBorder);outline-offset:-1px}
+:root{--accent:#FDB022;--accent-soft:#FFD27A;--accent-bg:rgba(253,176,34,.16);--accent-sel:rgba(253,176,34,.32);
+--kern:#4A6FA5;--dict:#B07A1E;--stack:#8E5BA8;--tab:#3E8E7E;--other:#6B5B95;--free:#B04A6E;
+--card:var(--vscode-editorWidget-background);--line:var(--vscode-panel-border);--dim:var(--vscode-descriptionForeground)}
+body{margin:0;font-family:var(--vscode-font-family);font-size:13px;color:var(--vscode-foreground);background:var(--vscode-editor-background)}
+.meta{color:var(--dim)}.warn{color:var(--accent)}.bad{color:var(--vscode-errorForeground)}
+h3{font-size:12px;font-weight:600;margin:16px 0 8px;color:var(--vscode-foreground)}
+a{color:var(--accent);cursor:pointer;text-decoration:none}a:hover{color:var(--accent-soft)}a.weak{color:var(--dim)}
+.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+.top::before{content:'Memory';color:var(--accent);font-weight:600;margin-right:10px}
+input{background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,var(--line));border-radius:4px;font-family:var(--vscode-editor-font-family);font-size:12px;padding:5px 8px}
+input:focus{outline:1px solid var(--accent)}
+input[type=checkbox]{accent-color:var(--accent)}
+#text{width:20em}
+button{font:inherit;background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);border:none;padding:5px 12px;cursor:pointer;border-radius:4px}
+button:hover{filter:brightness(1.15)}button:disabled{opacity:.4;cursor:default;filter:none}
+#go{background:var(--accent);color:#1E1E1E}
+.tabs{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+.tabs button{background:none;color:var(--vscode-foreground);border-radius:0;border-left:1px solid var(--line)}
+.tabs button:first-child{border-left:none}
+.tabs button.on{background:var(--accent);color:#1E1E1E}
+#map,#status,#pins,#main{padding:0 16px}#map{padding-top:12px}.grow{flex-grow:1}.mono{font-family:var(--vscode-editor-font-family)}
+.strip{display:flex;flex-direction:column;gap:6px}.shead{display:flex;align-items:center;gap:12px;font-size:12px}.shead .tabs button{padding:3px 12px}
+.where{font-size:12px}.where b{color:var(--vscode-foreground);font-weight:500}.where .hi{color:var(--vscode-foreground)}
+.zseg.per{background:var(--tab);opacity:1}.zseg.fill{background:var(--accent-bg);color:var(--vscode-foreground)}.zseg.fill i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}.zseg.fill span,.zseg.fill small,.zseg.fill em{position:relative}
+.area{display:flex;align-items:center;gap:12px;margin:6px 0}.an{width:6.5em;font-size:12px;font-weight:600;color:var(--vscode-foreground)}
+.zbar{display:flex;height:48px;gap:2px}
+.zseg{position:relative;overflow:hidden;cursor:pointer;border-radius:3px;padding:6px 8px;display:flex;flex-direction:column;justify-content:center;min-width:0;color:#fff}
+.zseg span,.zseg small,.zseg em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zseg span{font-weight:600;font-size:12px}.zseg small{font-size:11px;font-family:var(--vscode-editor-font-family);opacity:.85}
+.zseg.gap,.zseg.free{color:var(--dim)}
+.zseg.cur{outline:2px solid var(--accent);outline-offset:-2px}.zseg:hover{outline:1px solid var(--accent);outline-offset:-1px}
 .zbar .mk{top:0;bottom:0}
-.bar{flex:1;display:flex;height:24px;position:relative;background:var(--vscode-textCodeBlock-background);border-radius:2px;overflow:visible}
-.seg{height:100%;cursor:pointer;position:relative;border-right:1px solid var(--vscode-editor-background);overflow:hidden}.seg:hover{outline:1px solid var(--vscode-focusBorder)}
-.seg i{position:absolute;left:0;top:0;bottom:0;background:var(--vscode-terminal-ansiYellow)}
-.gap{background:repeating-linear-gradient(45deg,transparent 0 3px,var(--vscode-widget-border,#8884) 3px 4px)}
-.kern,.sw.kern{background:var(--vscode-terminal-ansiBlue)}.dict,.sw.dict{background:color-mix(in srgb,var(--vscode-terminal-ansiYellow) 35%,transparent)}
-.stack,.sw.stack{background:var(--vscode-terminal-ansiMagenta)}.tab,.sw.tab{background:var(--vscode-terminal-ansiCyan)}
-.free,.sw.free{background:color-mix(in srgb,var(--vscode-terminal-ansiGreen) 25%,transparent)}.per{background:var(--vscode-terminal-ansiCyan);opacity:.5}
-.other,.sw.other{background:var(--vscode-descriptionForeground);opacity:.6}
-.sw{display:inline-block;width:9px;height:9px;margin:0 3px 0 8px;border-radius:1px}
-.mk{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--vscode-foreground);font-size:0}.mk.you{background:var(--vscode-focusBorder);width:3px}
-.zseg em{font-style:normal;font-size:10px;color:var(--vscode-editor-foreground);text-shadow:0 0 3px var(--vscode-editor-background);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.legend{font-size:11px;margin:4px 0 2px 7.5em;line-height:1.8}
-.budget .w1{background:var(--vscode-terminal-ansiYellow)}.budget .w2{background:color-mix(in srgb,var(--vscode-terminal-ansiYellow) 65%,transparent)}.budget .dupw{background:var(--vscode-editorWarning-foreground)}
+.bar{flex:1;display:flex;height:24px;position:relative;background:var(--card);border-radius:4px;overflow:visible}
+.seg{height:100%;cursor:pointer;position:relative;border-right:1px solid var(--vscode-editor-background);overflow:hidden}.seg:hover{outline:1px solid var(--accent);outline-offset:-1px}
+.seg:first-child{border-radius:4px 0 0 4px}.seg:last-of-type{border-radius:0 4px 4px 0}
+.seg i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+.gap{background:var(--card)}
+.kern,.sw.kern{background:var(--kern)}.dict,.sw.dict{background:var(--dict)}.seg.dict:has(i){background:var(--accent-bg)}
+.stack,.sw.stack{background:var(--stack)}.tab,.sw.tab{background:var(--tab)}
+.free{background:var(--card)}.sw.free{background:var(--free)}.per{background:var(--kern);opacity:.45}
+.other,.sw.other{background:var(--other)}
+.sw{display:inline-block;width:10px;height:10px;margin:0 6px 0 12px;vertical-align:-1px}
+.mk{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--vscode-foreground);font-size:0}.mk.you{background:var(--accent);width:3px}
+.zseg em{font-style:normal;font-size:11px}
+.legend{font-size:12px;margin:6px 0 4px calc(6.5em + 12px);line-height:1.9}
+.legend b{color:var(--vscode-foreground);font-weight:600}.legend a{color:var(--dim)}.legend a:hover{color:var(--vscode-foreground)}
+.budget .w1{background:var(--accent)}.budget .w2{background:var(--accent-soft)}.budget .dupw{background:var(--free)}
+.budget .free{background:var(--card)}
 .budget div{height:100%;cursor:pointer;border-right:1px solid var(--vscode-editor-background)}
-#status{margin:8px 0 4px}#status.bad{color:var(--vscode-errorForeground)}
-table{border-collapse:collapse;font-family:var(--vscode-editor-font-family);font-size:var(--vscode-editor-font-size)}
-td,th{padding:1px 12px 1px 0;text-align:left;vertical-align:top;white-space:nowrap}th{font-weight:600;color:var(--vscode-descriptionForeground)}
-td.a a{color:var(--vscode-debugTokenExpression-number)}td.f,td.f a{color:var(--vscode-debugTokenExpression-name);font-weight:600}td.d{text-align:right}
-td.v,span.v{cursor:text}tr.hit td{background:var(--vscode-editor-findMatchHighlightBackground)}
-tr.sep td{padding-top:6px;font-weight:600;border-top:1px solid var(--vscode-widget-border,transparent)}
+#status{margin:4px 0 10px;font-size:12px}#status.bad{color:var(--vscode-errorForeground)}
+#main>div.meta,#pins>div.meta{font-size:12px;margin-bottom:6px}
+table{border-collapse:collapse;font-family:var(--vscode-editor-font-family);font-size:12px;margin-bottom:16px}
+td,th{padding:4px 16px 4px 0;text-align:left;vertical-align:top;white-space:nowrap;line-height:18px}
+th{font-weight:500;font-family:var(--vscode-font-family);color:var(--dim);border-bottom:1px solid var(--line)}
+tr:hover td{background:var(--card)}
+td.a a{color:var(--dim)}td.a a:hover{color:var(--vscode-foreground)}td.f,td.f a{color:var(--accent-soft);font-weight:500}td.d{text-align:right}
+td.v,span.v{cursor:text}tr.hit td{background:var(--accent-sel);color:var(--vscode-foreground)}
+tr.sep td{padding-top:10px;font-weight:600;border-top:1px solid var(--line);font-family:var(--vscode-font-family)}
 td.pin a{opacity:0;text-decoration:none}tr:hover td.pin a{opacity:.8}
-.chg{animation:flash 1.6s ease-out}@keyframes flash{from{background:var(--vscode-terminal-ansiYellow);color:var(--vscode-editor-background)}to{background:transparent}}
-.hx{letter-spacing:.02em}.asc{color:var(--vscode-descriptionForeground)}
+.chg{animation:flash 1.6s ease-out}@keyframes flash{from{background:var(--accent);color:#1E1E1E}to{background:transparent}}
+.hx{letter-spacing:.02em}.asc{color:var(--dim)}
 </style></head><body>
 <div class="top">
 <button id="back" title="Back">◀</button>
@@ -724,8 +817,9 @@ td.pin a{opacity:0;text-decoration:none}tr:hover td.pin a{opacity:.8}
 <span class="tabs"><button data-lens="forth">Forth</button><button data-lens="cells">Cells</button><button data-lens="bytes">Bytes</button><button data-lens="code">Code</button></span>
 <button id="prev" title="Earlier">↑</button><button id="next" title="Later">↓</button>
 <label class="meta"><input type="checkbox" id="live"> live</label>
+<span class="grow"></span><a id="maplink" title="The whole map: the Overview's Memory tab">Map ↗</a>
 </div>
-<div id="map"></div><div id="budget"></div>
+<div id="map"></div>
 <div id="status" class="meta"></div>
 <div id="pins"></div><div id="main"></div>
 <script nonce="${n}">
@@ -734,9 +828,10 @@ const send=m=>vs.postMessage(m);
 $('go').onclick=()=>send({go:$('text').value});
 $('text').onkeydown=e=>{if(e.key==='Enter')send({go:$('text').value});};
 $('back').onclick=()=>send({back:true});$('prev').onclick=()=>send({page:-1});$('next').onclick=()=>send({page:1});
-$('live').onchange=()=>send({live:$('live').checked});
+$('live').onchange=()=>send({live:$('live').checked});$('maplink').onclick=()=>send({map:true});
 document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-goto],[data-lens],[data-inspect],[data-pin],[data-unpin]');if(!t)return;
+  const t=e.target.closest('[data-area],[data-goto],[data-lens],[data-inspect],[data-pin],[data-unpin]');if(!t)return;
+  if(t.dataset.area)return send({area:t.dataset.area});
   if(t.dataset.inspect!==undefined)return send({inspect:t.dataset.inspect});
   if(t.dataset.pin!==undefined)return send({pin:+t.dataset.pin});
   if(t.dataset.unpin!==undefined)return send({unpin:+t.dataset.unpin});
@@ -752,11 +847,12 @@ document.addEventListener('dblclick',e=>{
 });
 window.addEventListener('message',e=>{const m=e.data;
   if(m.text!==undefined&&document.activeElement!==$('text'))$('text').value=m.text;
-  if(m.lens)document.querySelectorAll('.tabs button').forEach(b=>b.classList.toggle('on',b.dataset.lens===m.lens));
+  if(m.lens)document.querySelectorAll('.top .tabs button').forEach(b=>b.classList.toggle('on',b.dataset.lens===m.lens));
   if(m.back!==undefined)$('back').disabled=!m.back;
+  if(m.nocode!==undefined)document.querySelectorAll('.top .tabs button').forEach(b=>{b.disabled=m.nocode&&b.dataset.lens==='code';b.title=b.disabled?'no code in this region':'';});
   if(m.live!==undefined)$('live').checked=m.live;
   const put=(id,h)=>{if(h!==undefined&&last[id]!==h){last[id]=h;$(id).innerHTML=h;}};
-  put('map',m.map);put('budget',m.budget);
+  put('map',m.map);
   if(m.status!==undefined){$('status').textContent=m.status;$('status').className=m.bad?'bad':'meta';}
   if(editing)return;
   put('pins',m.pins);put('main',m.main);
@@ -765,4 +861,4 @@ send({draw:true});
 </script></body></html>`;
 }
 
-module.exports = { Memory, mapHtml, shortName, areas, regionOf, records, bodyOf, labelOf, ownerOf, evaluate, budget, imageReader, kernelCells };
+module.exports = { Memory, mapHtml, shortName, kindOf, areas, regionOf, records, bodyOf, labelOf, ownerOf, evaluate, budget, imageReader, kernelCells };

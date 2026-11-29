@@ -74,7 +74,7 @@ class Console {
       onDidWrite: write.event,
       open: () => {
         if (this.pending) { raw(this.pending); this.pending = ''; }
-        raw(DIM(forth.connected ? `connected to ${forth.board || 'the board'} on ${forth.port}` : 'not connected: type a line to connect, or click Forth in the status bar') + '\n');
+        raw(DIM(forth.connected ? `connected to ${forth.board || 'the board'} on ${forth.port}` : 'not connected (Enter or Forth in the status bar connects)') + '\n');
         prompt();
       },
       close: () => { this.closed = true; },

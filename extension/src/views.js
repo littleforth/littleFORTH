@@ -35,16 +35,17 @@ class BoardTree {
       lost: i('Connection lost', 'warning', 'forth.connect', 'reconnecting…'),
     }[f.state] || i(f.board || 'Board', 'circle-filled', 'forth.disconnect', f.port, 'Connected. Click to disconnect.');
     const rows = [state];
+    rows.push(i('Overview', 'layout', 'forth.overview', 'words, memory, pins', 'Words, memory map, word inspection, GPIO'));
     if (f.connected) {
       if (f.dict) rows.push(i('Dictionary', 'database', null, `${kb(f.dict.used)} of ${kb(f.dict.size)}`));
-      if ((require('../boards').get(f.board) || {}).picture) rows.push(i('Show the board', 'circuit-board', 'forth.boardPicture', 'live pins'));
-      rows.push(i('Scope', 'graph-line', 'forth.plot', 'plot a value'));
-      rows.push(i('Debug the board', 'debug-alt', 'forth.debug', 'step with stacks', 'Breakpoints on words, step word by word, the stack beside each line (Debug Probe)'));
-      rows.push(i('Profile', 'flame', 'forth.profile', 'where the time goes', 'Run some Forth and sample where the CPU spends its time; hot lines shaded (Debug Probe)'));
-      rows.push(i('Memory', 'file-binary', 'forth.memory', 'map, words, cells', 'The chip\'s memory: a map, your words as records, cells with what they point at, bytes, code'));
+      if ((require('../boards').get(f.board) || {}).picture) rows.push(i('Pins', 'circuit-board', 'forth.boardPicture', 'GPIO'));
+      rows.push(i('Scope', 'graph-line', 'forth.plot', 'plot'));
+      rows.push(i('Debug', 'debug-alt', 'forth.debug', 'SWD', 'Word breakpoints, step per word, stack per line (SWD)'));
+      rows.push(i('Profile', 'flame', 'forth.profile', 'PC sampling', 'PC sampling of a Forth phrase; hot lines marked (SWD)'));
+      rows.push(i('Memory', 'file-binary', 'forth.memory', 'cells, bytes, disasm', 'Memory at any address: dictionary records, cells, bytes, disassembly'));
       rows.push(i('New notebook', 'notebook', 'forth.newNotebook', '.fthnb'));
-      rows.push(i('Save words to flash', 'save', 'forth.save', 'SAVE'));
-      rows.push(i('Reset the board', 'debug-restart', 'forth.reset'));
+      rows.push(i('SAVE to flash', 'save', 'forth.save', 'SAVE'));
+      rows.push(i('Reset target', 'debug-restart', 'forth.reset'));
     }
     rows.push(i('Flash firmware', 'zap', 'forth.flash', f.board ? f.board : ''));
     return rows;
@@ -80,7 +81,7 @@ class StacksView {
     const items = f.stack.items.slice().reverse();
     const rows = !f.connected ? '<p class="dim">Not connected.</p>'
       : !items.length ? '<p class="dim">Empty.</p>'
-        : `<table>${items.map((v, k) => `<tr class="${k === 0 ? 'top' : ''}"><td class="i">${k === 0 ? 'TOS' : k}</td><td class="v" data-mem="${parseInt(v, f.stack.base) >>> 0}" title="Click: show this address in Memory">${fmt(v)}</td></tr>`).join('')}</table>`;
+        : `<table>${items.map((v, k) => `<tr class="${k === 0 ? 'top' : ''}"><td class="i">${k === 0 ? 'TOS' : k}</td><td class="v" data-mem="${parseInt(v, f.stack.base) >>> 0}" title="Show in Memory">${fmt(v)}</td></tr>`).join('')}</table>`;
     this.view.webview.html = `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${n}';">
 <style>
@@ -154,10 +155,10 @@ class WordsTree {
     const ix = this.index();
     if (!e) {
       const g = [];
-      if (this.forth.connected) g.push(this.group(`On the board (${this.forth.words.length})`, 'board', null, true));
+      if (this.forth.connected) g.push(this.group(`Target dictionary (${this.forth.words.length})`, 'board', null, true));
       if (this.forth.blockWords.length) g.push(this.group(`Library block (${this.forth.blockWords.length})`, 'block'));
       const files = this.fileWords(ix);
-      if (files.count) g.push(this.group(`In your files (${files.count})`, 'files', files));
+      if (files.count) g.push(this.group(`Workspace (${files.count})`, 'files', files));
       g.push(this.group('Built in', 'builtins'));
       if (Object.keys(ix.periphs).length) g.push(this.group('Registers', 'periphs'));
       return g;

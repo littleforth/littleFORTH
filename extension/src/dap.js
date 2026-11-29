@@ -73,7 +73,7 @@ class ForthDebugAdapter {
 
   async r_attach(args) {
     const link = this.env.link();
-    if (!link) throw new Error('not connected to the board: connect first (Forth in the status bar)');
+    if (!link) throw new Error('not connected');
     this.stopOnAttach = !!args.stopOnAttach;
     const [host, port] = (args.gdb || 'localhost:3333').split(':');
     this.server = await this.env.startServer(host, Number(port), args);
@@ -82,7 +82,7 @@ class ForthDebugAdapter {
     } catch (e) {
       if (this.server) { this.server.kill(); this.server = null; }
       require('./gdb').trace(`attach failed: ${e.message}`);
-      if (this.env.note) this.env.note(`debugging didn't start: ${e.message}`);
+      if (this.env.note) this.env.note(`attach failed: ${e.message}`);
       throw e;
     }
     this.d.g.onStop = () => this.stopped();
@@ -92,7 +92,7 @@ class ForthDebugAdapter {
   async r_configurationDone() {
     if (this.stopOnAttach) { await this.refresh(); this.event('stopped', { reason: 'entry', threadId: THREAD, allThreadsStopped: true }); }
     else {                                      // attaching halted the CPU: let it run on
-      try { await this.d.g.cont(); } catch (e) { this.say(`Attached, but the CPU doesn't run on: ${e.message}`); throw e; }
+      try { await this.d.g.cont(); } catch (e) { this.say(`attached; resume failed: ${e.message}`); throw e; }
     }
     if (this.env.onStopped) this.env.onStopped(this);   // the panels: running, not paused
   }
@@ -138,7 +138,7 @@ class ForthDebugAdapter {
     // readable): the board was reset. Run on; its words not SAVEd are gone.
     if (!asked && !(pc !== null && this.bps.has(pc)) && (pc === null || pc < this.codeStart())) return this.afterReset();
     try { await this.refresh(); } catch (e) {
-      this.say(`Paused, but the board can't be read: ${e.message}`);
+      this.say(`halted; target read failed: ${e.message}`);
       return;
     }
     pc = u32(this.regs.pc & ~1);
@@ -169,17 +169,17 @@ class ForthDebugAdapter {
     const now = Date.now();
     this.resets = (this.resets || []).filter(t => now - t < 3000).concat(now);
     if (this.resets.length > 3) {
-      this.say('The debug probe has lost the board (the USB connection dropped, or the board lost power or was unplugged). Debugging stopped: once the board and probe are back, reconnect the console and start Debug again.');
-      require('./gdb').trace('lost the board: ending the session');
+      this.say('Debug probe lost the target (USB disconnected or target power lost). Session ended; reattach when the probe is back the console and start Debug again.');
+      require('./gdb').trace('target lost: session ended');
       await this.end();
       this.event('terminated');
       return;
     }
     for (const a of [...this.bps.keys()]) { try { await this.d.g.unbreak(a); } catch { /* gone */ } }
     this.bps.clear();
-    try { await this.d.g.cont(); } catch (e) { this.say(`The board was reset and doesn't run on: ${e.message}`); return; }
-    this.say('The board was reset: it runs on. Words not SAVEd are gone; send your file again and its breakpoints are set again.');
-    const pending = 'the board was reset: set again when the file is sent';
+    try { await this.d.g.cont(); } catch (e) { this.say(`target reset; resume failed: ${e.message}`); return; }
+    this.say('Target reset. Words not SAVEd are lost; breakpoints re-arm when the file is sent.');
+    const pending = 'target reset: pending until the file is sent';
     for (const [path, req] of this.srcReq) for (const b of req) this.event('breakpoint', { reason: 'changed', breakpoint: { id: this.idFor(`source ${path} ${b.line}`), line: b.line, verified: false, message: pending } });
     for (const b of this.fnReq) this.event('breakpoint', { reason: 'changed', breakpoint: { id: this.idFor(`function ${b.name.trim().toUpperCase()}`), verified: false, message: pending } });
     if (this.env.onStopped) this.env.onStopped(this);
@@ -259,10 +259,10 @@ class ForthDebugAdapter {
     const def = Object.values(defs).find(d => d.line + 1 === line);
     if (def) {
       const r = this.d.userRanges.find(x => x[2].toUpperCase() === def.name.toUpperCase());
-      return r ? { ...at, addr: r[0] } : { ...at, addr: null, message: `${def.name} is not on the board yet: it is set when the file is sent` };
+      return r ? { ...at, addr: r[0] } : { ...at, addr: null, message: `${def.name} not in the target dictionary: pending until the file is sent` };
     }
     const a = this.addrOfLine(path, line);
-    return a !== null ? { ...at, addr: a } : { ...at, addr: null, message: 'no code from this line on the board yet: it is set when the file is sent' };
+    return a !== null ? { ...at, addr: a } : { ...at, addr: null, message: 'no code for this line in the target: pending until the file is sent' };
   }
 
   // After a send: breakpoints waiting for their code are worked out again, and
@@ -287,9 +287,9 @@ class ForthDebugAdapter {
     const r = this.d.userRanges.find(x => x[2].toUpperCase() === un);
     const bi = [...this.d.builtins].find(([, n]) => n.toUpperCase() === un);
     if (r) return { addr: r[0] };
-    if (bi && INLINE.has(bi[1])) return { addr: null, message: `${bi[1]} is copied inline into your words: break on the word that uses it` };
+    if (bi && INLINE.has(bi[1])) return { addr: null, message: `${bi[1]} is inlined: set the breakpoint in its caller` };
     if (bi) return { addr: bi[0] };
-    return { addr: null, message: `${b.name}: not on the board yet: it is set when it is sent` };
+    return { addr: null, message: `${b.name}: not in the target dictionary: pending until sent` };
   }
 
   async r_setInstructionBreakpoints(args) {
@@ -363,7 +363,7 @@ class ForthDebugAdapter {
   async r_stepOut() {
     await this.refresh();
     const ret = this.returnAddress();
-    if (ret === null) throw new Error("can't tell where this word returns to");
+    if (ret === null) throw new Error("return address unknown");
     const g = this.d.g;
     const set = !this.bps.has(ret);
     if (set) await g.breakAt(ret);
@@ -422,25 +422,27 @@ class ForthDebugAdapter {
     const ref = args.variablesReference;
     const num = (name, v, extra = {}) => ({ name, value: String(v | 0), type: hex8(v), variablesReference: 0, ...extra });
     if (ref === REF.STACK) {
-      if (!this.stack) return { variables: [{ name: '?', value: 'r5 is not the data stack here (an interrupt handler?)', variablesReference: 0 }] };
+      if (!this.stack) return { variables: [{ name: '?', value: 'r5 is not the data stack pointer here (exception handler?)', variablesReference: 0 }] };
       const n = this.stack.length;
-      return { variables: this.stack.slice().reverse().map((v, i) => num(i === 0 ? 'tos' : String(n - 1 - i), v, { value: `${v}   ${hex8(v)}` })) };
+      // columns that line up: names and decimals padded to the widest on the stack
+      const st = this.stack.slice().reverse(), nw = Math.max(3, String(n - 1).length), dw = Math.max(...st.map(v => String(v).length));
+      return { variables: st.map((v, i) => num((i === 0 ? 'tos' : String(n - 1 - i)).padStart(nw), v, { value: `${String(v).padStart(dw)}   ${hex8(v)}` })) };
     }
     if (ref === REF.RSTACK) {
       const vars = [];
       for (const [a, v, nm, kind] of this.rstack) {
-        let what = `${v | 0}   data: a DO loop's index or limit, or >R  (${hex8(v)})`;
+        let what = `${v | 0}   data (loop index/limit or >R)  (${hex8(v)})`;
         if (kind === 'call') { const src = await this.lineOf(u32(v & ~1) - 2); what = `→ ${nm}${src ? `, line ${src.line}` : ''}   (${hex8(v)})`; }
-        vars.push({ name: a === null ? 'lr' : `rsp+${a - u32(this.regs.sp)}`, value: what, variablesReference: 0, ...(a === null ? {} : { memoryReference: hex8(a) }) });
+        vars.push({ name: a === null ? 'lr' : `rsp+${a - u32(this.regs.sp)}`, value: what, variablesReference: 0 });
       }
       if (this.rstack.note) vars.push({ name: '(none)', value: this.rstack.note, variablesReference: 0 });
-      else if (this.rstack.ends !== undefined) vars.push({ name: `rsp+${this.rstack.ends - u32(this.regs.sp)}`, value: '→ the interpreter that ran the line (below: the kernel\'s own)', variablesReference: 0 });
+      else if (this.rstack.ends !== undefined) vars.push({ name: `rsp+${this.rstack.ends - u32(this.regs.sp)}`, value: '→ outer interpreter (kernel frames below)', variablesReference: 0 });
       return { variables: vars };
     }
     if (ref === REF.CPU) {
       return { variables: CORE.filter(r => r in this.regs).map(r => ({
         name: r + (ALIAS[r] ? ` (${ALIAS[r]})` : ''), value: r === 'xpsr' ? `${hex8(this.regs[r])}  ${flags(this.regs[r])}` : hex8(this.regs[r]),
-        variablesReference: 0, memoryReference: r === 'xpsr' ? undefined : hex8(this.regs[r]),
+        variablesReference: 0,
       })) };
     }
     if (ref === REF.PERIPH) {
@@ -450,13 +452,13 @@ class ForthDebugAdapter {
       return { variables: [...p.regs.values()].map(r => {
         const id = 1000 + this.lazy.size;
         this.lazy.set(id, { addr: r.addr, periph: p.name });
-        return { name: r.name, value: hex8(r.addr), variablesReference: id, presentationHint: { lazy: true }, memoryReference: hex8(r.addr) };
+        return { name: r.name, value: `▸ read   ${hex8(r.addr)}`, variablesReference: id };
       }) };
     }
     if (this.lazy.has(ref)) {
       const { addr, periph } = this.lazy.get(ref);
       const v = await this.d.g.word(addr);
-      const rows = [{ name: '', value: `${hex8(v)}   ${v | 0}`, variablesReference: 0 }];
+      const rows = [{ name: 'value', value: `${hex8(v)}   ${v | 0}`, variablesReference: 0 }];
       // its bit fields, decoded (from the chip's SVD)
       const chip = this.env.board ? PD.load(this.env.board()) : null;
       const per = chip && chip.byName.get(periph);
@@ -479,8 +481,8 @@ class ForthDebugAdapter {
     // A Forth line (not "name" or "address count"): the board runs it, as in the Forth console
     const forthLine = expr.split(/\s+/).length > 2 || (count !== undefined && !/^(\d+|\$[0-9a-f]+)$/i.test(count));
     if (args.context === 'repl' && (!this.halted || forthLine))      // Forth goes to one place: the Forth console
-      throw new Error(this.halted ? 'Forth lines go in the Forth console (the board runs them once you continue). Here, while paused: a register (pc, tos), a register name, a word, or an address (and a count)'
-        : 'the board is running: type Forth in the Forth console. Here, once paused: a register, a word or an address');
+      throw new Error(this.halted ? 'Forth input goes to the Forth console. Here, while halted: a CPU register (pc, tos), a register name, a word, or an address [count]'
+        : 'target running: Forth input goes to the Forth console; reads here need the target halted');
     if (!this.halted) throw new Error('running: pause first');
     if (CORE.includes(reg)) { const v = this.regs[reg]; return { result: `${hex8(v)}   ${v | 0}`, variablesReference: 0 }; }
     const c = this.env.index().classify(what, 10);
@@ -493,8 +495,8 @@ class ForthDebugAdapter {
     else {
       const r = this.d.userRanges.find(x => x[2].toUpperCase() === what.toUpperCase());
       const bi = [...this.d.builtins].find(([, n]) => n.toUpperCase() === what.toUpperCase());
-      if (r) return { result: `${r[2]}: code at ${hex8(r[0])}, ${r[1] - r[0]} bytes`, variablesReference: 0, memoryReference: hex8(r[0]) };
-      if (bi) return { result: `${bi[1]} (built in): code at ${hex8(bi[0])}`, variablesReference: 0, memoryReference: hex8(bi[0]) };
+      if (r) return { result: `${r[2]}: code at ${hex8(r[0])}, ${r[1] - r[0]} bytes`, variablesReference: 0 };
+      if (bi) return { result: `${bi[1]} (primitive): code at ${hex8(bi[0])}`, variablesReference: 0 };
       throw new Error(`${what}: not a register, word or number`);
     }
     if (args.context === 'hover') return { result: hex8(addr), variablesReference: 0 };
@@ -502,7 +504,7 @@ class ForthDebugAdapter {
     const raw = await this.d.g.mem(u32(addr & ~3), 4 * n);
     const cells = [];
     for (let i = 0; i < n; i++) cells.push(hex8(raw.readUInt32LE(4 * i)).slice(2).toUpperCase());
-    return { result: n === 1 ? `${hex8(raw.readUInt32LE(0))}   ${raw.readInt32LE(0)}` : `${hex8(addr).slice(2).toUpperCase()}:  ${cells.join(' ')}`, variablesReference: 0, memoryReference: hex8(addr) };
+    return { result: n === 1 ? `${hex8(raw.readUInt32LE(0))}   ${raw.readInt32LE(0)}` : `${hex8(addr).slice(2).toUpperCase()}:  ${cells.join(' ')}`, variablesReference: 0 };
   }
 
   async r_readMemory(args) {

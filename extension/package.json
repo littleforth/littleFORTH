@@ -2,7 +2,7 @@
   "name": "littleforth",
   "displayName": "littleFORTH",
   "description": "A small, native Forth for microcontrollers, with live, interactive development and debugging in VS Code.",
-  "version": "0.5.3",
+  "version": "0.6.0",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -71,32 +71,32 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Serial port (e.g. COM3), when forth.json gives none. Empty: found by the board's USB IDs, or asked."
+          "description": "Serial port (e.g. COM3) if forth.json has none. Empty: detected by USB ID, else prompted."
         },
         "forth.board": {
           "type": "string",
           "default": "",
-          "description": "The board whose register names are known when no board is connected and there is no forth.json (its name as the Board view shows it). Empty: the first board this extension knows."
+          "description": "Board for register names when offline with no forth.json (name as in the Board view). Empty: the first supported board."
         },
         "forth.unknownWords": {
           "type": "boolean",
           "default": true,
-          "description": "Warn about words the board would not know, and words used before their definition."
+          "description": "Warn on unknown words and use before definition."
         },
         "forth.stackLens": {
           "type": "boolean",
           "default": true,
-          "description": "Show the stack after each line of Forth, worked out from the stack comments, and warn about stack mistakes."
+          "description": "Show the stack after each line (from stack comments); warn on stack errors."
         },
         "forth.hotReload": {
           "type": "boolean",
           "default": true,
-          "description": "When a file that was sent is saved, send the words that changed and the words that use them."
+          "description": "On saving a sent file, resend changed words and their dependants."
         },
         "forth.liveValues": {
           "type": "boolean",
           "default": true,
-          "description": "Show the board's current value of each register and VARIABLE at the end of the lines that name them."
+          "description": "Show live register and VARIABLE values at the end of lines that name them."
         },
         "forth.gdbServer": {
           "type": "string",
@@ -106,13 +106,13 @@
         "forth.startOpenocd": {
           "type": "boolean",
           "default": true,
-          "description": "Start OpenOCD for the board when attaching, if nothing listens on localhost:3333 (Raspberry Pi's build from the Pico SDK, else one on PATH)."
+          "description": "Start OpenOCD on attach if nothing listens on localhost:3333 (Pico SDK build, else PATH)."
         },
         "forth.openocd": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Your own command line for the GDB server, started when attaching (e.g. \"C:\\...\\openocd.exe\" -s \"C:\\...\\scripts\" -f ...). Empty: the board's default."
+          "description": "Custom GDB server command line, run on attach (e.g. \"C:\\...\\openocd.exe\" -s \"C:\\...\\scripts\" -f ...). Empty: the board's default."
         }
       }
     },
@@ -159,7 +159,7 @@
       },
       {
         "command": "forth.reset",
-        "title": "Reset the Board",
+        "title": "Reset Target",
         "category": "Forth",
         "icon": "$(debug-restart)"
       },
@@ -191,7 +191,7 @@
       },
       {
         "command": "forth.boardPicture",
-        "title": "Show the Board",
+        "title": "Pins",
         "category": "Forth",
         "icon": "$(circuit-board)"
       },
@@ -214,7 +214,7 @@
       },
       {
         "command": "forth.debug",
-        "title": "Debug the Board",
+        "title": "Debug (SWD)",
         "category": "Forth",
         "icon": "$(debug-alt)"
       },
@@ -231,9 +231,15 @@
       },
       {
         "command": "forth.noBoard",
-        "title": "Work Without a Board",
+        "title": "Use the Host Build",
         "category": "Forth",
         "icon": "$(vm)"
+      },
+      {
+        "command": "forth.overview",
+        "title": "Overview",
+        "category": "Forth",
+        "icon": "$(layout)"
       },
       {
         "command": "forth.memory",
@@ -282,6 +288,11 @@
         }
       ],
       "view/title": [
+        {
+          "command": "forth.overview",
+          "when": "view == forth.board",
+          "group": "navigation@0"
+        },
         {
           "command": "forth.connect",
           "when": "view == forth.board && !forth.connected",
@@ -705,7 +716,7 @@
               },
               "stopOnAttach": {
                 "type": "boolean",
-                "description": "Stay halted after attaching (else the CPU runs on until a breakpoint).",
+                "description": "Halt after attach (else run to the first breakpoint).",
                 "default": false
               }
             }
@@ -720,7 +731,7 @@
         ],
         "configurationSnippets": [
           {
-            "label": "Forth: debug the board",
+            "label": "Forth: attach (SWD)",
             "body": {
               "type": "forth",
               "request": "attach",

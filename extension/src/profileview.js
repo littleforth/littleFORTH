@@ -46,9 +46,9 @@ function register(vscode, context, forth, lang, ensure, inspect) {
   }
 
   sub(vscode.commands.registerCommand('forth.profile', async phrase => {
-    if (typeof phrase !== 'string') phrase = await vscode.window.showInputBox({ prompt: 'Profile: the Forth to run (make it run for a second or more)', placeHolder: '1000 BENCH' });
+    if (typeof phrase !== 'string') phrase = await vscode.window.showInputBox({ prompt: 'Profile: Forth to execute (1 s or more)', placeHolder: '1000 BENCH' });
     if (!phrase || !(await ensure())) return;
-    if (vscode.debug.activeDebugSession && vscode.debug.activeDebugSession.type === 'forth') { vscode.window.showWarningMessage('Forth: stop debugging first: the profiler uses the probe'); return; }
+    if (vscode.debug.activeDebugSession && vscode.debug.activeDebugSession.type === 'forth') { vscode.window.showWarningMessage('Forth: end the debug session first (the profiler needs the probe)'); return; }
     let s;
     try {
       const { ranges, alias } = await forth.job(link => P.wordRanges(link));
