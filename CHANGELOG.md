@@ -1,6 +1,6 @@
 # Changes
 
-## Unreleased
+## 0.6.1 (beta)
 
 - Ctrl+C on the console ends a running word with `?-28` (user interrupt). The
   extension's Stop sends it.
