@@ -146,6 +146,8 @@ __asm__(
     "  mov r3, r0\n  movs r2, #0\n  b 4b\n"
     "  .ltorg\n");
 #elif defined(__arm__)
+#define STR_(x) #x
+#define XSTR(x) STR_(x)
 uint32_t crash[19];
 __asm__(
     "  .text\n  .global fault\n  .thumb_func\n"
@@ -154,7 +156,7 @@ __asm__(
     "  ldm r0, {r2-r4, r7-r11}\n  stm r1!, {r2-r4, r7-r11}\n"
     "  ldr r2, =0xE000ED28\n  ldr r3, [r2]\n  str r3, [r2]\n"   /* CFSR, cleared */
     "  stm r1!, {r3, r5, r6}\n"
-    "  ldr r2, =dstack\n  subs r2, r5, r2\n  cmp r2, #512\n  bhs 5f\n  tst r5, #3\n  bne 5f\n"   /* r5 in the data stack, aligned */
+    "  ldr r2, =dstack\n  subs r2, r5, r2\n  cmp r2, #(" XSTR(DSTACK_GUARD) "+" XSTR(DSTACK_CELLS) "+" XSTR(DSTACK_TOPGUARD) ")*4\n  bhs 5f\n  tst r5, #3\n  bne 5f\n"   /* r5 in the data stack (all of dstack[]), aligned */
     "  ldm r5, {r2, r4, r7-r12}\n  stm r1, {r2, r4, r7-r12}\n"
     "5:"
     "  tst r3, #0x100000\n  ite eq\n  mvneq r3, #8\n  mvnne r3, #4\n"   /* UFSR.STKOF: -5, else -9 */

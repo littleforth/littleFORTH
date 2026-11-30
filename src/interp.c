@@ -107,7 +107,7 @@ static const uint8_t *seek(const uint8_t *p, const char *s, cell n, int k)
 static int reg(const char *s, cell n, cell *v, ucell *xt)
 {
     const uint8_t *t = RT, *p, *ty;
-    if (!t || t[3] != '3') return 0;                  /* "RTB3": erased flash ($FF) or an older table: none */
+    if (!t || *(const uint32_t *)t != 0x33425452u) return 0;                /* "RTB3": erased flash ($FF) or an older table: none */
     cell d = 0, k, j;
     while (d < n && s[d] != '.') d++;
     if (!(p = seek(t + 4, s, d, 6))) return 0;
@@ -229,8 +229,14 @@ void throw_(cell code)
 #if defined(__arm__) && !defined(NO_FAULT_REPORT)
     uint32_t ipsr;
     __asm volatile("mrs %0, ipsr" : "=r"(ipsr));
+#ifdef LEAN
     if (ipsr) escape(code);                    /* in an interrupt handler: leave it first (hw.c) */
+#else
+    if (ipsr) escape(code == -56 ? -1 : code); /* in an interrupt handler: leave it first (hw.c); QUIT there empties the stack */
 #endif
+#endif
+    S->leave = 0;
+    if (code == -56) { S->state = 0; __builtin_longjmp(jb, 1); }   /* QUIT: no message, stack kept */
     psp = DS_TOP;                              /* first: printing uses the stack, and r5 may be bad after a fault */
     if (code != -1 && code != -2) { emit(' '); emit('?'); S->base = 10; print_num(code); cr(); }
     if (S->latest && (C8(S->latest + 4) & F_HIDDEN)) {          /* abandon a half-made definition */
@@ -252,7 +258,7 @@ void quit(void)
         if (!S->state) { emit('o'); emit('k'); cr(); }   /* ok on its own line */
     }
 }
-void w_quit(void)  { S->state = 0; __builtin_longjmp(jb, 1); }
+void w_quit(void)  { throw_(-56); }
 void w_abort(void) { throw_(-1); }
 void w_pabortq(void)
 {
@@ -392,6 +398,9 @@ static void cstring(void)
 {
     ucell a; cell n = parse('"', &a);
     ucell s = cg_br(0), str = S->here;
+#ifndef LEAN
+    if (str + n > DICT_END - GUARD) throw_(-8);   /* the copy has no room() of its own */
+#endif
     for (cell i = 0; i < n; i++) C8(S->here++) = C8(a + i);
     w_align();
     cg_resolve(s, S->here);

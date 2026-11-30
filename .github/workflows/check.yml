@@ -22,6 +22,8 @@ jobs:
         run: make
       - name: Kernel gates (host and QEMU)
         run: make check-kernel
+      - name: WebAssembly kernel (the host build in VS Code)
+        run: sh extension/wasm/build.sh
       - name: Extension gates
         run: make check-vscode
       - name: Log

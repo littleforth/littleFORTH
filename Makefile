@@ -13,9 +13,9 @@ KSRC   := $(filter-out src/cg_%.c,$(wildcard src/*.c))
 stampof = 0x$(shell { cat $(sort $(KSRC) $(wildcard src/*.h) board/bioff.ld.in $(1)) Makefile; $(ARM)gcc --version; } 2>/dev/null | sha256sum | cut -c1-8)
 HDR    := $(wildcard src/*.h)
 TFLAGS := -mcpu=cortex-m4 -mthumb -Os -std=gnu11 -ffreestanding -nostdlib -fno-builtin \
-          -ffunction-sections -fdata-sections -ffixed-r6 -ffixed-r5 -fno-ipa-icf \
+          -ffunction-sections -fdata-sections -ffixed-r6 -ffixed-r5 -fno-ipa-icf -fwrapv \
           -Wall -Wextra -DFORTH_NAME='"$(NAME)"' -Isrc
-HFLAGS := -O2 -g -std=gnu11 -Wall -Wextra -DHOST -DECHO=0 -DFORTH_NAME='"$(NAME)"' -Isrc
+HFLAGS := -O2 -g -std=gnu11 -fwrapv -Wall -Wextra -DHOST -DECHO=0 -DFORTH_NAME='"$(NAME)"' -Isrc
 
 .PHONY: all check check-kernel check-vscode check-quick clean
 .SECONDARY:

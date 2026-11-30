@@ -32,8 +32,8 @@ void w_oneplus(void){ tos++; }
 void w_oneminus(void){ tos--; }
 void w_twostar(void){ tos <<= 1; }
 void w_twoslash(void){ tos >>= 1; }
-void w_lshift(void) { tos = (ucell)*psp++ << tos; }
-void w_rshift(void) { tos = (ucell)*psp++ >> tos; }
+void w_lshift(void) { ucell x = *psp++; tos = (ucell)tos < 32 ? x << tos : 0; }   /* 32 or more: 0, host and target */
+void w_rshift(void) { ucell x = *psp++; tos = (ucell)tos < 32 ? x >> tos : 0; }
 void w_and(void)    { tos &= *psp++; }
 void w_or(void)     { tos |= *psp++; }
 void w_xor(void)    { tos ^= *psp++; }

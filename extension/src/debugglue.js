@@ -11,7 +11,7 @@ const { startServer } = require('./debug');
 const model = require('./model');
 
 // Raspberry Pi's OpenOCD (it knows the RP2350) where the Pico SDK puts it, else one on PATH.
-const { findOpenocd, openocdArgs } = require('./openocd');
+const { findOpenocd, openocdArgs, offerInstall } = require('./openocd');
 
 const textOf = p => {
   const doc = vscode.workspace.textDocuments.find(d => d.uri.fsPath === p);
@@ -62,7 +62,7 @@ function register(context, session, env) {
           // a gdb in forth.json is a server you run yourself (the Connection panel's 'already running')
           if (!cmd && !env.project().gdb && conf().get('startOpenocd', true) && /^(localhost|127\.0\.0\.1)$/.test(host) && port === 3333) {
             const found = findOpenocd();
-            if (!found) throw new Error("OpenOCD not found: install the Pico SDK build (RP2350 support) or start a GDB server");
+            if (!found) { offerInstall(vscode); throw new Error("OpenOCD not found: Forth: Install OpenOCD, or start a GDB server"); }
             cmd = openocdArgs(session.board(), found);
           }
           if (!cmd) return null;                                      // another server, set up by you

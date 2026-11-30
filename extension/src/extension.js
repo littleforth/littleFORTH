@@ -14,7 +14,7 @@ const A = require('./thumb2asm');
 const model = require('./model');
 const language = require('./language');
 const H = require('./hotreload');
-const { findOpenocd, openocdArgs } = require('./openocd');
+const { findOpenocd, openocdArgs, setStore, installOpenocd } = require('./openocd');
 
 let forth, con, lang, diags, status;
 const sent = new Map();          // file -> its text as last sent to the board
@@ -274,6 +274,7 @@ async function flash() {
 // ---- activate ----
 function activate(context) {
   const sub = x => context.subscriptions.push(x);
+  if (context.globalStorageUri) setStore(path.join(context.globalStorageUri.fsPath, 'openocd'));
   forth = new Forth();
   Object.defineProperty(forth, 'preferred', { get: () => (lang && lang.project().port) || vscode.workspace.getConfiguration('forth').get('port') || null });
   forth.projectBoard = () => lang && lang.board();   // when the board can't be recognised
@@ -308,6 +309,14 @@ function activate(context) {
   cmd('forth.connect', connect);
   cmd('forth.disconnect', () => forth.disconnect());
   cmd('forth.choosePort', choosePort);
+  cmd('forth.installOpenocd', async () => {
+    try {
+      const f = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Forth: OpenOCD' },
+        p => installOpenocd(m => p.report({ message: m })));
+      const linux = process.platform === 'linux' ? ' Linux: needs libusb-1.0 and libhidapi, and a udev rule for the probe.' : '';
+      vscode.window.showInformationMessage(`Forth: ${f.version}, installed at ${path.dirname(f.exe)}.${linux}`);
+    } catch (e) { vscode.window.showErrorMessage(`Forth: OpenOCD install: ${e.message}`); }
+  });
   cmd('forth.noBoard', async () => { if (forth.connected) await forth.disconnect(); con.show(true); return forth.connect('wasm'); });
   cmd('forth.console', () => con.show());
   cmd('forth.sendFile', sendFile);

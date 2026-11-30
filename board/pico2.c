@@ -111,6 +111,7 @@ int board_irq(unsigned n)
     if (n != UART_IRQ) return 0;
     while (!(R(UART + 0x18) & 1u << 4)) {        /* FR.RXFE clear: data waiting */
         uint8_t c = R(UART);
+        if (c == 3) { R(UART + 0x44) = 1u << 6; head = tail; escape(-28); }   /* Ctrl+C: user interrupt, typed input dropped */
         if ((uint8_t)(head + 1) % sizeof ring != tail) { ring[head] = c; head = (head + 1) % sizeof ring; }
     }
     R(UART + 0x44) = 1u << 6;                    /* ICR: receive timeout */

@@ -158,9 +158,12 @@ Reviews of v0.5.2 identified the issues below. Each was reproduced on the host b
 | `BASE` of 0 crashed the host build | Fixed | `BASE` outside 2 to 36 throws `?-24`. |
 | Negative `>IN` hung the host build | Fixed | A `>IN` outside the line ends it. |
 | `CHAR` and `[CHAR]` with no name give no error | Open | Neither checks for an empty name. |
-| `LSHIFT` by 32 or more differs between target and host | Open | ARM takes the shift count from the bottom byte; x86 and WebAssembly mask it to five bits. |
+| `LSHIFT` by 32 or more differs between target and host | Fixed after v0.6.0 | `LSHIFT` and `RSHIFT` by 32 or more give 0 on every build; arithmetic is compiled with `-fwrapv`. |
+| Long compiled strings through `EVALUATE` wrote past the dictionary | Fixed after v0.6.0 | `S"`, `."` and `ABORT"` check the room for the whole string before copying it (`?-8`). |
+| `QUIT` in an interrupt handler left the CPU in Handler mode | Fixed after v0.6.0 | `QUIT` goes through `throw_()` with code -56: it prints nothing and keeps the stack; in a handler it leaves the handler first and empties the stack, whose top is the handler's. |
+| A running word could only be ended by a reset | Fixed after v0.6.0 | Ctrl+C on the console throws `?-28` (user interrupt) from the UART interrupt; the extension's Stop sends it. |
 | `0 33 IRQ!` disables the console | Not tested | `IRQ!` accepts interrupts the board uses itself. |
 
-The checks added in v0.6.0 are omitted from `LEAN` builds for the smallest boards.
+`LEAN` builds, for the smallest boards, omit: the 16 guard cells above the data stack, the `?-22` control-structure checks, the `BASE` and `>IN` range checks, and the compiled-string room check. The errors those checks report are undefined behaviour there.
 
 **Other limits.** The console runs on UART0, not USB. Faults are recovered only when interrupts use the default single priority. The kernel runs on one core. One chip is supported, the RP2350.

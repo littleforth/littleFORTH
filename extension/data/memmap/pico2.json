@@ -7,7 +7,7 @@
 ],
 [
 268435560,
-268443564,
+268443628,
 "flash: the kernel, copied into RAM when the board starts"
 ],
 [
@@ -27,110 +27,110 @@
 ],
 [
 536871184,
-536879188,
+536879252,
 "RAM: the kernel's code and constants (copied from flash)"
 ],
 [
-536879188,
-536879264,
+536879252,
+536879328,
 "RAM: the state at the last fault (pc, registers, the data stack)"
 ],
 [
-536879264,
-536879268,
+536879328,
+536879332,
 "RAM: IPSR of the interrupt being handled, for fault()"
 ],
 [
-536879268,
-536879476,
+536879332,
+536879540,
 "RAM: interrupt handlers (one xt per IRQ, IRQ!)"
 ],
 [
-536879476,
-536879496,
+536879540,
+536879560,
 "RAM: the error recovery point (ABORT, THROW)"
 ],
 [
-536879496,
-536945032,
+536879560,
+536945096,
 "RAM: the dictionary"
 ],
 [
-536945032,
-536945384,
+536945096,
+536945448,
 "RAM: kernel variables (STATE BASE >IN SOURCE HERE LATEST, the input line, WORD, HOLD)"
 ],
 [
-536945384,
-536945388,
+536945448,
+536945452,
 "RAM: the pointer to the kernel variables"
 ],
 [
-536945388,
-536945964,
+536945452,
+536946028,
 "RAM: the data stack"
 ],
 [
-536945964,
-536945968,
+536946028,
+536946032,
 "RAM: characters dropped by the last accept"
 ],
 [
-536945968,
-536945969,
+536946032,
+536946033,
 "RAM: something printed on this line"
 ],
 [
-536945969,
-536945970,
+536946033,
+536946034,
 "RAM: the console's receive buffer, filled by the UART interrupt"
 ],
 [
-536945970,
-536945971,
+536946034,
+536946035,
 "RAM: the console's receive buffer, filled by the UART interrupt"
 ],
 [
-536945971,
-536946099,
+536946035,
+536946163,
 "RAM: the console's receive buffer, filled by the UART interrupt"
 ],
 [
-536946100,
+536946164,
 537395200,
 "RAM: free, then the return stack (rsp grows down from the top)"
 ]
 ],
 "cells":{
-"536945032":"STATE",
-"536945036":"BASE",
-"536945040":">IN",
-"536945044":"SOURCE (src)",
-"536945048":"SOURCE (srclen)",
-"536945052":"srcid (0 console, -1 EVALUATE)",
-"536945056":"HERE (dictionary pointer)",
-"536945060":"latest (newest header)",
-"536945064":"LEAVE (LEAVE chain while compiling a loop)",
-"536945068":"hld (pictured numeric output pointer)",
-"536945072":"echo (ACCEPT echoes input when set)",
-"536945076":"blktab (library block name table, 0: none; set at boot from the block header, the builder points it at its RAM table)",
-"536945080":"dot (TYPE.WORD, put together for INSTANCE.WORD), 32 bytes",
-"536945112":"tib, 128 bytes",
-"536945240":"WORD (WORD: counted string), 66 bytes",
-"536945306":"HOLD (<# ... #> builds down from the end), 72 bytes",
-"536945380":"csp (the depth at :, checked at ;)",
-"536945388":"data stack guard (64 cells)",
-"536945644":"data stack: the deepest of 64 cells",
-"536945896":"data stack: the top (psp when empty)"
+"536945096":"STATE",
+"536945100":"BASE",
+"536945104":">IN",
+"536945108":"SOURCE (src)",
+"536945112":"SOURCE (srclen)",
+"536945116":"srcid (0 console, -1 EVALUATE)",
+"536945120":"HERE (dictionary pointer)",
+"536945124":"latest (newest header)",
+"536945128":"LEAVE (LEAVE chain while compiling a loop)",
+"536945132":"hld (pictured numeric output pointer)",
+"536945136":"echo (ACCEPT echoes input when set)",
+"536945140":"blktab (library block name table, 0: none; set at boot from the block header, the builder points it at its RAM table)",
+"536945144":"dot (TYPE.WORD, put together for INSTANCE.WORD), 32 bytes",
+"536945176":"tib, 128 bytes",
+"536945304":"WORD (WORD: counted string), 66 bytes",
+"536945370":"HOLD (<# ... #> builds down from the end), 72 bytes",
+"536945444":"csp (the depth at :, checked at ;)",
+"536945452":"data stack guard (64 cells)",
+"536945708":"data stack: the deepest of 64 cells",
+"536945960":"data stack: the top (psp when empty)"
 },
 "code":[
 [
 536871184,
-536879188
+536879252
 ],
 [
-536879496,
-536945032
+536879560,
+536945096
 ]
 ]
 }

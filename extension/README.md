@@ -21,11 +21,12 @@ Made for learning and experimenting: see the stack after every line, the machine
   prompt.
 - **Drivers in Forth:** for GPIO, timers, ADC, PWM, UART, SPI, I2C, the
   watchdog and more.
-- **A VS Code extension:** shows what the chip is doing: the board's stack
-  after every line you send, the stack worked out from the stack comments as
-  you type, live values beside the source, hot reload, an Overview of words, memory and
-  pins, inspect and disassemble any word, a memory view, a scope, notebooks, and a debugger
-  that steps word by word with the stack beside each word.
+- **A VS Code extension:** a debugger over SWD (breakpoints on words,
+  stepping word by word with the stack beside each word, registers in the
+  Variables view), a PC-sampling profiler, the target's stack after every
+  line, stack effects computed from stack comments while editing, live values
+  beside the source, hot reload, an Overview of words, memory and pins,
+  Thumb-2 disassembly of any word, a memory view, a scope, notebooks.
 
 ## Quick start guide
 
@@ -41,7 +42,9 @@ Made for learning and experimenting: see the stack after every line, the machine
 2. With a Pico 2 or Pico 2 W and a Raspberry Pi Debug Probe: wire the probe,
    flash from the extension, and blink an LED. [Getting started](https://github.com/littleforth/littleFORTH/blob/main/docs/getting-started.md)
    takes you through it.
-3. The console is on UART0 (GP0/GP1), not the Pico's USB port. A USB-serial adapter on GP0/GP1 also works, for the console only.
+3. The console is on UART0 (GP0/GP1), through the probe. A USB-serial
+   adapter on GP0/GP1 gives the console only: no debugger, profiler or SWD
+   flashing.
 
 ## Documentation
 

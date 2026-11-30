@@ -9,7 +9,9 @@ console, one status bar item, and the commands below.
 ## Console and editor
 
 - **Console.** Each line executes on the target. Prompt shows the stack:
-  `( 3 4 ) ›`. **Stop** (Ctrl+.) stops a running word.
+  `( 3 4 ) ›`. **Stop** (Ctrl+.) sends Ctrl+C: the target
+  throws `?-28` (user interrupt) and returns to the prompt. Not in the host
+  build.
 - **Send.** *Send Line or Selection* (Shift+Enter), *Send File*
   (Ctrl+Shift+Enter). `\ INCLUDE file.fth` lines are followed; included files
   are sent first, once each. A failing line is marked in the editor and listed
@@ -68,8 +70,8 @@ cell's output and resulting stack shown below it.
 
 ## Debugging and profiling
 
-Requires the Debug Probe's SWD port and OpenOCD
-([getting-started.md](getting-started.md)).
+Requires the Debug Probe's SWD port and OpenOCD (*Install OpenOCD*,
+[getting-started.md](getting-started.md)).
 
 - **Debug (SWD).** Breakpoints in Forth source. Step per word, stack shown
   per word; step back through recorded stops. Variables and registers in the
@@ -91,7 +93,7 @@ switches to the target when one is connected.
 | Choose Serial Port | select a port when more than one is present |
 | Board Menu | status bar item menu |
 | Send File, Send Line or Selection | send source to the target |
-| Stop | stop the running word |
+| Stop | Ctrl+C to the target: end the running word (`?-28`) |
 | Flash Firmware | write firmware: BOOTSEL drive or SWD |
 | Save Words to Flash | `SAVE`: keep the dictionary across resets |
 | Reset Target | reset the chip |
@@ -105,6 +107,7 @@ switches to the target when one is connected.
 | Debug (SWD) | start the debugger |
 | Profile…, Clear Profile | profiler |
 | Use the Host Build | WebAssembly kernel |
+| Install OpenOCD | download Raspberry Pi's OpenOCD build into the extension's storage |
 
 ## forth.json
 

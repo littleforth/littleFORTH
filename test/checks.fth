@@ -20,3 +20,8 @@ BASE @ .
 -5 >IN ! 7 .
 1000 >IN ! 8 .
 9 .
+\ LSHIFT and RSHIFT by 32 or more: 0, the same on the host and the target.
+1 32 LSHIFT . 1 31 LSHIFT 31 RSHIFT . -1 32 RSHIFT . 1 256 LSHIFT .
+\ QUIT: no message, the rest of the line skipped, the stack kept.
+11 22 QUIT 33 .
+DEPTH . 2DROP

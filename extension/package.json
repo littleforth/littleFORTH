@@ -230,6 +230,11 @@
         "category": "Forth"
       },
       {
+        "command": "forth.installOpenocd",
+        "title": "Install OpenOCD",
+        "category": "Forth"
+      },
+      {
         "command": "forth.noBoard",
         "title": "Use the Host Build",
         "category": "Forth",

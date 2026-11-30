@@ -6,16 +6,20 @@ const assert = require('node:assert');
 const path = require('path');
 const fs = require('fs');
 const M = require('../src/memory');
+// the Pico 2 kernel's addresses, from its generated kernel.fth (they move when the kernel changes)
+const KF = fs.readFileSync(path.join(__dirname, '../../lib/rp2350/drivers/kernel.fth'), 'utf8');
+const kconst = n => parseInt(KF.match(new RegExp('\\$([0-9A-F]+) CONSTANT ' + n + ' '))[1], 16);
+const DICT0 = kconst('DICT0'), HEREPTR = kconst("'HERE");
 
 test('the map: flash and RAM of the Pico 2, gaps marked, the dictionary in RAM', () => {
   const as = M.areas('Pico 2');
   assert.deepStrictEqual(as.map(a => a.name), ['Flash', 'RAM', 'Peripherals']);
   const ram = as[1];
-  assert.ok(ram.parts.some(p => p.name === 'RAM: the dictionary' && p.lo === 0x20002188));
+  assert.ok(ram.parts.some(p => p.name === 'RAM: the dictionary' && p.lo === DICT0));
   assert.ok(as[0].parts.some(p => p.gap), 'flash has space the firmware does not use');
   assert.strictEqual(M.regionOf('Pico 2', 0x20003084), 'RAM: the dictionary');
   assert.strictEqual(M.regionOf('Pico 2', 0x40028000), 'peripherals');
-  assert.strictEqual(M.kernelCells('Pico 2').get(0x200121A0), 'HERE (dictionary pointer)');
+  assert.strictEqual(M.kernelCells('Pico 2').get(HEREPTR), 'HERE (dictionary pointer)');
 });
 
 // two words: LED-INIT (code) then HITS (VARIABLE, Thumb-2 layout)
@@ -52,7 +56,7 @@ test('labels: what a cell points at', () => {
   assert.strictEqual(M.labelOf(0xD0000010, ctx).text, 'SIO.GPIO_OUT');
   assert.strictEqual(M.labelOf(0x20000400, ctx).text, 'kernel word DUP');
   assert.strictEqual(M.labelOf(0x20000411, ctx).text, 'return address into DUP+16');
-  assert.strictEqual(M.labelOf(0x200121A0, ctx).text, 'HERE (dictionary pointer)');
+  assert.strictEqual(M.labelOf(HEREPTR, ctx).text, 'HERE (dictionary pointer)');
   assert.strictEqual(M.labelOf(HERE, ctx).text, 'HERE');
   assert.strictEqual(M.labelOf(42, ctx), null);
   // data that only looks like an address: no guess outside the firmware's own map

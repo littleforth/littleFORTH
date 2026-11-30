@@ -2,7 +2,7 @@
 // board while sampling, shows the report and shades the hot lines.
 'use strict';
 const P = require('./profiler');
-const { findOpenocd, openocdArgs } = require('./openocd');
+const { findOpenocd, openocdArgs, offerInstall } = require('./openocd');
 
 function register(vscode, context, forth, lang, ensure, inspect) {
   const sub = x => context.subscriptions.push(x);
@@ -34,6 +34,7 @@ function register(vscode, context, forth, lang, ensure, inspect) {
     let why = null;                    // OpenOCD's own reason, if starting it failed
     if (!proj.gdb && forth.board && forth.board !== 'Host build') {
       const found = findOpenocd();
+      if (!found) offerInstall(vscode);
       const args = found && openocdArgs(forth.board, found);
       if (args) {
         try {

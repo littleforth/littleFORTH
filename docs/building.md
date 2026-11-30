@@ -12,8 +12,9 @@ flash from the extension ([getting-started.md](getting-started.md)).
 | `make check`: all tests | the above, QEMU (`qemu-system-arm`), Node |
 | `make dist`: release files | the above, Node (extension packaging) |
 
-Built and tested on Windows (MSYS2) only. Linux and macOS: untested; the
-tools are standard packages.
+Built and tested on Windows (MSYS2), and on Ubuntu 24.04 by CI
+(`.github/workflows/check.yml`). macOS: untested; the tools are standard
+packages.
 
 ## Windows (MSYS2)
 

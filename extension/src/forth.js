@@ -191,12 +191,23 @@ class Forth extends EventEmitter {
   async run(line) {
     this.stop = { stopped: false };
     const stop = this.stop;
-    const r = await this.job(link => link.exchange(line, null, stop));
-    await this.refresh({ words: /(^|\s)(:|VARIABLE|CONSTANT|CREATE|VALUE|BUFFER:|2VARIABLE|EMPTY|FORGET|MARKER|CODE)(\s|$)/i.test(line) });
+    let r;
+    try { r = await this.job(link => link.exchange(line, null, stop)); }
+    finally {   // also after Stop: the target's ?-28 emptied the stack
+      if (this.stop === stop) this.stop = null;
+      await this.refresh({ words: /(^|\s)(:|VARIABLE|CONSTANT|CREATE|VALUE|BUFFER:|2VARIABLE|EMPTY|FORGET|MARKER|CODE)(\s|$)/i.test(line) }).catch(() => {});
+    }
     return r;
   }
 
-  interrupt() { if (this.stop) this.stop.stopped = true; }
+  // Stop: Ctrl+C to the target (the kernel throws ?-28, user interrupt) and stop sending.
+  // Not to the host build: it cannot be interrupted while it runs.
+  // Only while a line or file is running: a late cancel (a closed notification) sends nothing.
+  interrupt() {
+    if (!this.stop) return;
+    this.stop.stopped = true;
+    if (this.link && !/^(wasm$|run:)/.test(this.spec || '')) try { this.link.write(String.fromCharCode(3)); } catch { /* gone */ }
+  }
 
   // Lines from B.expand; onLine(i, line, reply). -> the result of B.sendLines
   // byWord(line): inside definitions send that line a word at a time, so the debugger
@@ -204,7 +215,9 @@ class Forth extends EventEmitter {
   async send(lines, onLine, byWord = () => true) {
     this.stop = { stopped: false };
     const stop = this.stop;
-    const res = await this.job(link => B.sendLines(link, lines, { onLine, stop, map: this.lineMap, byWord }));
+    let res;
+    try { res = await this.job(link => B.sendLines(link, lines, { onLine, stop, map: this.lineMap, byWord })); }
+    finally { if (this.stop === stop) this.stop = null; }
     await this.refresh({ words: true });
     return res;
   }

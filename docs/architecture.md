@@ -5,7 +5,8 @@ Kernel internals. Build instructions: [building.md](building.md).
 ## 1. Model
 
 Native-code Forth. Kernel in C (under 8 KB Thumb) plus a code generator.
-Colon definitions compile to Thumb-2 machine code; no threading.
+Subroutine threading with inlining: colon definitions compile to Thumb-2
+machine code, one `BL` per call, small primitives copied inline.
 
 - TOS in r6, data stack pointer in r5 (full descending). Both reserved
   globally (`-ffixed-r6 -ffixed-r5`); C primitives and compiled code use the
@@ -25,13 +26,13 @@ FLASH (XIP)                              SRAM
             | SAVE area 128 KB   |                   | return stack       |
 0x103E_0000 +--------------------+                   |  (grows down)      |
             | register table     |                   |   ...  free ...    |
-0x1038_0000 +--------------------+       0x2001_25B4 +--------------------+
+0x1038_0000 +--------------------+       0x2001_25F4 +--------------------+
             |                    |                   | rx ring, data stack|
-            | (free)             |       0x2001_2188 | struct sys         |
+            | (free)             |       0x2001_21C8 | struct sys         |
             |                    |                   +--------------------+
             +--------------------+                   | dictionary 64 KB   |
             | boot image: stub + |                   | HERE grows up ^    |
-            | kernel to copy     |       0x2000_2188 +--------------------+
+            | kernel to copy     |       0x2000_21C8 +--------------------+
 0x1000_0000 +--------------------+                   | kernel ~8 KB       |
                                          0x2000_0000 | copied from flash  |
                   stub copies kernel ------------>   | at boot            |
@@ -47,8 +48,7 @@ are both in SRAM; all calls are `BL`.
 ## 3. Dictionary in RAM
 
 The compiler writes code incrementally: forward branches are patched at
-`THEN`/`REPEAT`, literals are placed inline, `FORGET` and redefinition reset
-HERE. This requires byte-writable memory. Flash is page-erased, stalls the
+`THEN`/`REPEAT`, literals are placed inline. This requires byte-writable memory. Flash is page-erased, stalls the
 CPU during programming and has limited endurance. The dictionary is
 therefore in RAM; `SAVE` copies it to flash.
 
@@ -73,8 +73,8 @@ therefore in RAM; `SAVE` copies it to flash.
 ## 5. Calls
 
 `BL` range: ±16 MB. Builtins flagged inline in `src/wordlist.h` are copied
-into the caller instead of called. A call target out of range: `?-21`
-(`cg_call`).
+into the caller instead of called. `cg_call` has no range check: all code is
+in SRAM, within range.
 
 ## 6. SAVE and boot
 

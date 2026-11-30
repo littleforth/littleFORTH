@@ -1,5 +1,23 @@
 # Changes
 
+## Unreleased
+
+- Ctrl+C on the console ends a running word with `?-28` (user interrupt). The
+  extension's Stop sends it.
+- `S"`, `."` and `ABORT"` compiled through `EVALUATE` check the room for the
+  whole string first (`?-8`), instead of writing past the dictionary.
+- `QUIT` inside an interrupt handler leaves the handler first and empties the
+  data stack, so the console keeps working.
+- `LSHIFT` and `RSHIFT` by 32 or more give 0 on every build; the kernel is
+  compiled with `-fwrapv`, so arithmetic wraps by definition.
+- The fault report includes the data stack whenever r5 points into it; the
+  register table's whole `RTB3` magic is checked.
+- Docs: architecture.md's memory map is checked against the build; removed
+  claims of a `?-21` range check and of `FORGET`; CI builds the WebAssembly
+  kernel.
+- The firmware changed: a dictionary SAVEd with an earlier firmware is not
+  loaded by this one.
+
 ## 0.6.0 (beta)
 
 - Stack underflow inside a compiled word is caught (?-4) before anything

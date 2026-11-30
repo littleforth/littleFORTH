@@ -197,7 +197,7 @@ class Link {
     const text = await this.takeUntil(SYNC, timeout);
     if (text === null) {
       // Stop only stops our waiting: a word that never returns keeps the board busy
-      if (this.busyWith) throw new LinkError(`target still executing "${this.busyWith.slice(0, 40)}" (Stop does not interrupt it): reset the target and retry`);
+      if (this.busyWith) throw new LinkError(`target still executing "${this.busyWith.slice(0, 40)}" (Stop did not end it): reset the target and retry`);
       throw new LinkError('no reply (target not running, or wrong port)');
     }
     await this.takeExact('\nok\n');

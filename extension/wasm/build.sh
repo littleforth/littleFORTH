@@ -4,7 +4,7 @@
 set -e
 cd "$(dirname "$0")/../.."
 STAMP=$(cat build/host.stamp 2>/dev/null || echo 0)
-clang --target=wasm32 -O2 -std=gnu11 -nostdlib -ffreestanding -fno-builtin-memcpy \
+clang --target=wasm32 -O2 -std=gnu11 -fwrapv -nostdlib -ffreestanding -fno-builtin-memcpy \
   -DHOST -DECHO=0 -DFORTH_NAME='"littleFORTH"' -DSTAMP=${STAMP}u -Isrc \
   -include extension/wasm/sjlj.h -D__builtin_setjmp=wsetjmp -D__builtin_longjmp=wlongjmp \
   -Wl,--no-entry -Wl,--export=__stack_pointer -Wl,--initial-memory=4194304 \
