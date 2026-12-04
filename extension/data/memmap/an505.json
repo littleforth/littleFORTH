@@ -2,105 +2,129 @@
 "regions":[
 [
 268435456,
-268443456,
-"flash: the kernel's code"
+268435832,
+"flash: boot (the vector pair, IMAGE_DEF, the boot loader)"
 ],
 [
-268959744,
-268994996,
+268439552,
+268447496,
+"flash: the kernel, copied into RAM when the board starts"
+],
+[
+268447744,
+268461896,
 "flash: the register table (names of the chip's registers)"
 ],
 [
-269484032,
-269484108,
+268484608,
+268537856,
+"flash: the SAVE area (the dictionary SAVE wrote, restored at boot)"
+],
+[
+536871184,
+536871260,
 "RAM: the state at the last fault (pc, registers, the data stack)"
 ],
 [
-269484108,
-269484112,
+536871260,
+536871264,
 "RAM: IPSR of the interrupt being handled, for fault()"
 ],
 [
-269484112,
-269484368,
+536871264,
+536871472,
 "RAM: interrupt handlers (one xt per IRQ, IRQ!)"
 ],
 [
-269484368,
-269484388,
+536871472,
+536871492,
 "RAM: the error recovery point (ABORT, THROW)"
 ],
 [
-269484388,
-269549924,
-"RAM: the dictionary"
-],
-[
-269549924,
-269550276,
+536871492,
+536871848,
 "RAM: kernel variables (STATE BASE >IN SOURCE HERE LATEST, the input line, WORD, HOLD)"
 ],
 [
-269550276,
-269550280,
+536871848,
+536871852,
 "RAM: the pointer to the kernel variables"
 ],
 [
-269550280,
-269550856,
+536871852,
+536872428,
 "RAM: the data stack"
 ],
 [
-269550856,
-269550860,
+536872428,
+536872432,
 "RAM: characters dropped by the last accept"
 ],
 [
-269550860,
-269550861,
+536872432,
+536872433,
 "RAM: something printed on this line"
 ],
 [
-269550864,
-271581184,
-"RAM: free, then the return stack (rsp grows down from the top)"
+536872436,
+536872452,
+"RAM: bootinfo"
 ],
 [
-271581184,
-271597568,
-"flash: the SAVE area (the dictionary SAVE wrote, restored at boot)"
+536872452,
+536875008,
+"RAM: free"
+],
+[
+536875008,
+536882952,
+"RAM: the kernel's code and constants (copied from flash)"
+],
+[
+536883200,
+536932352,
+"RAM: the dictionary"
+],
+[
+536932352,
+536936448,
+"RAM: the return stack (rsp grows down from the top, MSPLIM at the bottom)"
 ]
 ],
 "cells":{
-"269549924":"STATE",
-"269549928":"BASE",
-"269549932":">IN",
-"269549936":"SOURCE (src)",
-"269549940":"SOURCE (srclen)",
-"269549944":"srcid (0 console, -1 EVALUATE)",
-"269549948":"HERE (dictionary pointer)",
-"269549952":"latest (newest header)",
-"269549956":"LEAVE (LEAVE chain while compiling a loop)",
-"269549960":"hld (pictured numeric output pointer)",
-"269549964":"echo (ACCEPT echoes input when set)",
-"269549968":"blktab (library block name table, 0: none; set at boot from the block header, the builder points it at its RAM table)",
-"269549972":"dot (TYPE.WORD, put together for INSTANCE.WORD), 32 bytes",
-"269550004":"tib, 128 bytes",
-"269550132":"WORD (WORD: counted string), 66 bytes",
-"269550198":"HOLD (<# ... #> builds down from the end), 72 bytes",
-"269550272":"csp (the depth at :, checked at ;)",
-"269550280":"data stack guard (64 cells)",
-"269550536":"data stack: the deepest of 64 cells",
-"269550788":"data stack: the top (psp when empty)"
+"536871492":"STATE",
+"536871496":"BASE",
+"536871500":">IN",
+"536871504":"SOURCE (src)",
+"536871508":"SOURCE (srclen)",
+"536871512":"srcid (0 console, -1 EVALUATE)",
+"536871516":"HERE (dictionary pointer)",
+"536871520":"latest (newest header)",
+"536871524":"LEAVE (LEAVE chain while compiling a loop)",
+"536871528":"hld (pictured numeric output pointer)",
+"536871532":"echo (ACCEPT echoes input when set)",
+"536871536":"blktab (library block name table, 0: none; set at boot from the block header, the builder points it at its RAM table)",
+"536871540":"farxt (the block builder's: given an xt out of BL reach, gives the veneer to call; 0: such a call is refused (?-21))",
+"536871544":"dot (TYPE.WORD, put together for INSTANCE.WORD), 32 bytes",
+"536871576":"tib, 128 bytes",
+"536871704":"WORD (WORD: counted string), 66 bytes",
+"536871770":"HOLD (<# ... #> builds down from the end), 72 bytes",
+"536871844":"csp (the depth at :, checked at ;)",
+"536871852":"data stack guard (64 cells)",
+"536872108":"data stack: the deepest of 64 cells",
+"536872360":"data stack: the top (psp when empty)"
 },
 "code":[
 [
-268435456,
-268443456
+536875008,
+536882952
 ],
 [
-269484388,
-269549924
+536883200,
+536932352
 ]
-]
+],
+"callBi":536881372,
+"kbase":268435456,
+"farScale":2
 }

@@ -52,7 +52,7 @@ function register(vscode, context, forth, lang, ensure, inspect) {
     if (vscode.debug.activeDebugSession && vscode.debug.activeDebugSession.type === 'forth') { vscode.window.showWarningMessage('Forth: end the debug session first (the profiler needs the probe)'); return; }
     let s;
     try {
-      const { ranges, alias } = await forth.job(link => P.wordRanges(link));
+      const { ranges, alias } = await forth.job(link => P.wordRanges(link, forth.board));
       s = await sampler();
       const samples = [];
       let done = false;

@@ -5,6 +5,8 @@
                             build: the bytes must be the same
   asmcheck.py run MODE      test/asm.fth (CODE words run) on MODE, against
                             test/asm.expect
+  asmcheck.py block         the same on qemu33, with the assembler from the block
+                            build/rp2350-asm-m33.bin (tools/blockbuild.py rp2350 asm)
 
 A case is (Forth, GNU as). The Forth side runs between two HEREs and prints
 the halfwords; the as side is one labelled block of a .s file.
@@ -71,12 +73,18 @@ def encodings():
     return ok
 
 
-def run(mode):
+def run(mode, block=None):
     test = os.path.join(ROOT, "test", "asm.fth")
-    src = "\n".join(l.text for l in expand(test, roots=[ROOT])) + "\nCR .( " + run_forth.MARK + ") CR\n"
+    if block:   # the assembler in the block: test/asm.fth alone (its INCLUDE is a comment to Forth)
+        src = open(test, encoding="latin-1").read() + "\nCR .( " + run_forth.MARK + ") CR\n"
+        os.environ["FORTH_BLOCK"] = block
+    else:
+        src = "\n".join(l.text for l in expand(test, roots=[ROOT])) + "\nCR .( " + run_forth.MARK + ") CR\n"
     cmd, limit = run_forth.command(mode)
     got = expect.norm(run_forth.run(cmd, src, limit).split(run_forth.MARK)[0])
     want = expect.norm(open(test[:-4] + ".expect", encoding="latin-1").read())
+    if block:
+        mode += " block"
     if got == want:
         print(f"{mode} asm: PASS  {len(want)} lines"); return True
     for i, (g, w) in enumerate(zip(got + [""] * len(want), want + [""] * len(got))):
@@ -90,4 +98,6 @@ if __name__ == "__main__":
         sys.exit(0 if encodings() else 1)
     if sys.argv[1:2] == ["run"]:
         sys.exit(0 if run(sys.argv[2]) else 1)
+    if sys.argv[1:2] == ["block"]:   # the assembler block built by tools/blockbuild.py rp2350, on the M33 test board
+        sys.exit(0 if run("qemu33", os.path.join(ROOT, "build", "rp2350-asm-m33.bin")) else 1)
     sys.exit(__doc__)

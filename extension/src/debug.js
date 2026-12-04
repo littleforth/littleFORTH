@@ -20,7 +20,7 @@ class Debugger {
   // link: the console, connected and idle. Before attaching, the console gives
   // the stack depth, the word list (code addresses) and the built-ins'
   // addresses; attaching halts the CPU, which pins down the stack's base.
-  static async attach(host, port, link) {
+  static async attach(host, port, link, board) {
     let st;
     try { st = await B.readStack(link); } catch (e) {
       // the console doesn't answer: the CPU may have been left halted (a debugger that
@@ -30,9 +30,10 @@ class Debugger {
       await g.close();
       st = await B.readStack(link);
     }
-    await B.userWords(link);                          // sets link.codeAlias, link.stateAddr
+    const w = await B.userWords(link, board);         // sets link.codeAlias, link.stateAddr
     const d = new Debugger();
     d.builtins = await B.builtinAddrs(link);
+    d.firmware = require('./profiler').blockRanges(w.blockXt).map(r => [r.lo, r.hi, r.name]);   // words in the library blocks
     d.link = link;
     d.g = await Gdb.connect(host, port);
     try {
@@ -104,6 +105,7 @@ class Debugger {
   async rangeOf(addr) {
     const a = u32(addr & ~1);
     for (const r of this.userRanges) if (r[0] <= a && a < r[1]) return r;
+    for (const r of this.firmware || []) if (r[0] <= a && a < r[1]) return r;
     const below = [...this.builtins.keys()].filter(b => b <= a && a < b + BUILTIN_MAX);
     if (below.length) {
       const b = Math.max(...below);
@@ -231,7 +233,8 @@ class Debugger {
     const gone = [];
     for (const [a, nm] of breaks) {
       const r = await this.rangeOf(a);
-      if (!r || r[0] !== u32(a & ~1) || r[2].toUpperCase() !== nm.toUpperCase()) {
+      // gone: its code is no longer that word's (a line inside a word is kept, not only its start)
+      if (!r || r[2].toUpperCase() !== nm.toUpperCase()) {
         try { await this.g.unbreak(a); } catch (e) { if (!(e instanceof GdbError)) throw e; }
         gone.push([a, nm]);
       }

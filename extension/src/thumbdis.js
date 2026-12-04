@@ -328,12 +328,15 @@ function t32(h1, h2, pc) {
 // instructions they make conditional get their condition, as objdump shows.
 // ARMv6-M boards: a call to flash is bl call_bi then the
 // target's xt less KBASE, and a literal is a word in the code after a branch
-// over it. setFar({callBi, kbase, names}) when such a board is connected, null
-// otherwise: bl call_bi is then shown as one row, bl to the target itself with
-// the halfword after it, and the literal as .word.
+// over it. Thumb-2 boards with a block in flash: a call from RAM to the block
+// is bl call_blk then (the xt less BLK_BASE) / 2 (scale 2). setFar({callBi,
+// kbase, scale, names}) when such a board is connected, null otherwise: the
+// call is then shown as one row, bl to the target itself with the halfword
+// after it, and an ARMv6-M literal as .word.
 let FAR = null;
 function setFar(f) { FAR = f; }
 function getFar() { return FAR; }
+function farTarget(n) { return ((FAR.kbase + n * (FAR.scale || 1)) & ~1) >>> 0; }   // the halfword after the call
 
 function disassemble(code, addr) {
   const out = [];
@@ -342,7 +345,7 @@ function disassemble(code, addr) {
   const words = new Set();                                   // ARMv6-M literals met (addresses)
   while (i + 1 < code.length) {
     const pc = addr + i;
-    if (FAR && words.has(pc) && i + 3 < code.length) {
+    if (FAR && !FAR.scale && words.has(pc) && i + 3 < code.length) {
       const w = code.readUInt32LE(i);
       out.push({ addr: pc, size: 4, hex: `${h4(w & 0xFFFF)} ${h4(w >>> 16)}`, text: `.word 0x${w.toString(16)}` });
       i += 4;
@@ -365,8 +368,8 @@ function disassemble(code, addr) {
         else name = name + (s ? 's' : '') + (w ? '.w' : '');
         text = ops ? `${name} ${ops}` : name;
         if (FAR && name === 'bl' && i + 5 < code.length && blTarget(h1, h2, pc) === FAR.callBi) {
-          const n = code.readUInt16LE(i + 4), t = ((FAR.kbase + n) & ~1) >>> 0;
-          text = `bl 0x${t.toString(16)} @ call_bi`; size = 6; hex += ` ${h4(n)}`;
+          const n = code.readUInt16LE(i + 4), t = farTarget(n);
+          text = `bl 0x${t.toString(16)} @ ${FAR.scale ? 'call_blk' : 'call_bi'}`; size = 6; hex += ` ${h4(n)}`;
         }
       }
     } else {
@@ -420,4 +423,4 @@ function blTarget(h1, h2, pc) {                              // the address a BL
 // Rows as thumb.js formats them: [[address, hex halfwords, instruction]]
 function rows(code, addr) { return disassemble(code, addr).map(d => [d.addr, d.hex, d.text]); }
 
-module.exports = { disassemble, rows, thumbExpandImm, setFar, getFar, blTarget };
+module.exports = { disassemble, rows, thumbExpandImm, setFar, getFar, farTarget, blTarget };

@@ -2,3 +2,4 @@ node_modules/
 *.vsix
 firmware/
 wasm/forth.wasm
+lib/

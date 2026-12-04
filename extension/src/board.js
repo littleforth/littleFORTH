@@ -26,10 +26,13 @@ const same = (a, b) => (process.platform === 'win32' ? a.toLowerCase() === b.toL
 
 // Lines to send, in order: [{file, no, text}]; no from 1. `\ INCLUDE path` pulls in
 // another file once; an include found in a skip folder (the board's register
-// table) is left out and listed in ctx.skipped. Blank and comment-only lines are not sent.
+// table) is left out and listed in ctx.skipped; so is one whose path ends with an entry
+// of ctx.firmware (the board's inFirmware: compiled into its library blocks), listed in
+// ctx.inFirmware. Blank and comment-only lines are not sent.
 // text: the file's contents if already in memory (an editor's unsaved copy).
 function expand(file, roots = [], text = null, skip = [], ctx = null) {
   ctx = ctx || { stack: [], seen: new Set(), skipped: [], files: [] };
+  ctx.inFirmware = ctx.inFirmware || [];
   file = path.resolve(file);
   if (ctx.stack.includes(file)) {
     const chain = [...ctx.stack, file].map(p => path.basename(p)).join(' -> ');
@@ -47,9 +50,23 @@ function expand(file, roots = [], text = null, skip = [], ctx = null) {
     const m = INCLUDE_RE.exec(raw);
     if (m) {
       const inc = findInclude(m[1], file, roots);
-      if (!inc) throw new SourceError(file, no, `include file not found: ${m[1]}`);
+      if (!inc) {
+        // not on disk (no copy of the libraries here), but in the firmware: nothing to send
+        const want = m[1].replace(/\\/g, '/').replace(/^(\.\.?\/)+/, '');
+        const ends = (a, b) => same(a, b) || same(a.slice(-b.length - 1), '/' + b);
+        if ((ctx.firmware || []).some(s => ends(s, want) || ends(want, s))) {
+          if (!ctx.inFirmware.includes(m[1])) ctx.inFirmware.push(m[1]);
+          return;
+        }
+        throw new SourceError(file, no, `include file not found: ${m[1]}`);
+      }
       if (skip.some(d => same(path.dirname(inc), path.resolve(d)))) {
         if (!ctx.skipped.includes(inc)) ctx.skipped.push(inc);
+        return;
+      }
+      const unix = inc.replace(/\\/g, '/');
+      if ((ctx.firmware || []).some(s => same(unix.slice(-s.length - 1), '/' + s))) {
+        if (!ctx.inFirmware.includes(inc)) ctx.inFirmware.push(inc);
         return;
       }
       try {
@@ -278,9 +295,13 @@ async function snapshot(link) {
   let depth = depth0;
   if (top !== null) { await x(link, `#${parseInt(top, base)}`); depth++; }
   link.baseSeen = base; link.depthSeen = depth;
-  // On every target the kernel's variables (STATE's block) follow the
+  // The dictionary's end: from the board's memory map where it has one (the
+  // Pico 2 and the M33 test board keep the kernel's variables below the
+  // dictionary); otherwise the kernel's variables (STATE's block) follow the
   // dictionary, so STATE's address bounds it. The host build keeps them below.
-  const end = (state > here ? state : HOST_END) - DICT_GUARD;
+  const map = require('../boards').mapAt(state);
+  const d = map && map.regions.find(r => r[2] === 'RAM: the dictionary');
+  const end = (d && here >= d[0] && here <= d[1] ? d[1] : state > here ? state : HOST_END) - DICT_GUARD;
   return { base, here, state, depth, end, latest: null };
 }
 
@@ -309,6 +330,20 @@ const blockArea = board => (require('../boards').get(board) || {}).blockArea;   
 const blockDef = ([lo, hi]) => [   // two lines: the board reads at most 128 characters a line
   `: (FIDE-B) STATE #44 + @ DUP $${lo.toString(16)} U< 0= OVER $${hi.toString(16)} U< AND IF`,
   'BEGIN DUP C@ ?DUP WHILE OVER 1+ OVER TYPE SPACE + #4 + REPEAT THEN DROP ;'];
+// A chain of blocks (the Pico 2): STATE + 44 holds the first header; each holds its
+// table at +8 and the next header at +16. A header is followed only while it and its
+// table lie in the block area (erased flash, 0 or a missing block end the walk).
+// Each name is printed with its xt (in hex): the header's address plus the record's
+// 16-bit offset (src/interp.c, find), so the profiler can put time down to the word.
+const blockChain = board => (require('../boards').get(board) || {}).blockChain;
+const blockChainDef = ([lo, hi]) => {
+  const inArea = `DUP $${lo.toString(16)} U< 0= SWAP $${hi.toString(16)} U< AND`;
+  return [
+    ': (FIDE-X) DUP 1+ C@ OVER #2 + C@ #8 LSHIFT OR ;',
+    ': (FIDE-T) SWAP >R BEGIN DUP C@ ?DUP WHILE OVER 1+ OVER TYPE SPACE + (FIDE-X) R@ + U. #4 + REPEAT DROP R> DROP ;',
+    `: (FIDE-V) DUP ${inArea} IF #8 + @ ${inArea} ELSE DROP 0 THEN ;`,
+    ': (FIDE-B) STATE #44 + @ BEGIN DUP (FIDE-V) WHILE DUP DUP #8 + @ (FIDE-T) #16 + @ REPEAT DROP ;'];
+};
 
 // The words defined on the board, newest first, the library block's (board: its name,
 // for the block area), and the dictionary's use.
@@ -317,15 +352,17 @@ function userWords(link, board) { return link.locked(() => userWordsHeld(link, b
 
 async function userWordsHeld(link, board) {
   const s = await snapshot(link);
-  let xt, block = [];
+  let xt, block = [], blockXt = new Map();
   const out = await temporaries(link, s, async () => {
     for (const l of WORDS_DEFS) await x(link, l);
     // the temporary's own xt gives where code runs relative to where it is stored
     xt = (await x(link, "BASE @ HEX ' (FIDE-W) U. BASE !")).trim().split(/\s+/)[0];
     const mine = await x(link, 'BASE @ HEX (FIDE-W) BASE !');
     if (blockArea(board)) {
-      for (const l of blockDef(blockArea(board))) await x(link, l);
-      block = (await x(link, '(FIDE-B)')).trim().split(/\s+/).filter(Boolean);
+      for (const l of (blockChain(board) ? blockChainDef : blockDef)(blockArea(board))) await x(link, l);
+      const b = (await x(link, 'BASE @ HEX (FIDE-B) BASE !')).trim().split(/\s+/).filter(Boolean);
+      if (!blockChain(board)) block = b;
+      else for (let i = 0; i + 1 < b.length; i += 2) { block.push(b[i]); blockXt.set(b[i], parseInt(b[i + 1], 16) >>> 0); }
     }
     return mine;
   });
@@ -336,12 +373,13 @@ async function userWordsHeld(link, board) {
   const pairs = [];
   for (let i = 0; i + 1 < t.length; i += 2) pairs.push([parseInt(t[i], 16), t[i + 1]]);
   const first = pairs.length ? Math.min(...pairs.map(p => p[0])) : null;
-  return { words: pairs.map(p => p[1]), heads: pairs, first, here: s.here, end: s.end, block };
+  return { words: pairs.map(p => p[1]), heads: pairs, first, here: s.here, end: s.end, block, blockXt };
 }
 
 // The cells at these addresses (any order, any gaps), read with @ through the
 // console, 7 a line (under LINE_MAX, 128): an array of numbers.
 async function readCells(link, addrs) {
+  if (link && link.readCells) return link.readCells(addrs);       // the Debug Probe (probe.js)
   const cells = [];
   for (let i = 0; i < addrs.length; i += 7) {
     const batch = addrs.slice(i, i + 7);
@@ -397,21 +435,23 @@ function setFar(link, addrs) {
   const map = require('../boards').mapAt(link.stateAddr);
   if (!map || map.callBi === undefined || map.kbase === undefined) { D.setFar(null); return; }
   const at = new Set([...addrs].map(([, n]) => n));
-  D.setFar({ callBi: map.callBi, kbase: map.kbase, names: BUILTINS.filter(n => at.has(n)) });
+  D.setFar({ callBi: map.callBi, kbase: map.kbase, scale: map.farScale, names: BUILTINS.filter(n => at.has(n)) });
 }
 // for the assembler on such a board: arch, and bl to a word out of BL's reach
-// (in flash, the code in RAM) through call_bi. xts: the board's ' WORD for
+// (in flash, the code in RAM) through call_bi, or on a Thumb-2 board with a
+// block, through call_blk. xts: the board's ' WORD for
 // each word called (a redefined builtin is in RAM, reached by BL).
 function farOpts(xts) {
   const f = D.getFar();
   if (!f) return {};
-  return { arch: 'v6m', far: n => {
+  const far = n => {
     const xt = xts.get(n);
     if (xt === undefined || xt === null) return null;
-    const d = (xt & ~1) - f.callBi, off = (xt | 1) - f.kbase;
+    const d = (xt & ~1) - f.callBi, off = f.scale ? ((xt & ~1) - f.kbase) / 2 : (xt | 1) - f.kbase;
     if (d >= -(1 << 24) + 8 && d < (1 << 24) - 8) return null;   // BL reaches it
     return off >= 0 && off <= 0xFFFF ? { callBi: f.callBi, off } : null;
-  } };
+  };
+  return f.scale ? { far } : { arch: 'v6m', far };   // Thumb-2 with a block (call_blk): the full instruction set
 }
 
 async function builtinAddrs(link) {

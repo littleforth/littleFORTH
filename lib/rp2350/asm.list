@@ -1,0 +1,2 @@
+# the assembler block (dev/design/architecture-design.md s.2.4), built by tools/blockbuild.py rp2350 asm
+../thumb2/asm.fth

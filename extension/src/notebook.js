@@ -16,7 +16,7 @@ function cellStack(before, after) {
   return `left ( ${left.join(' ')}${left.length ? ' ' : ''})` + (notes.length ? `  · ${notes.join(', ')}` : '');
 }
 
-function register(vscode, context, forth, ensure) {
+function register(vscode, context, forth, ensure, asm = () => ({})) {   // asm(): names for CODE blocks
   const sub = x => context.subscriptions.push(x);
   const dec = new TextDecoder(), enc = new TextEncoder();
 
@@ -51,7 +51,7 @@ function register(vscode, context, forth, ensure) {
       const before = forth.stack.items.slice();
       let res;
       try {
-        res = await forth.send(lines, (i, ln, r) => { if (r.text && r.text.trim() && r.error === null) said.push(r.text.trim()); });
+        res = await forth.send(lines, (i, ln, r) => { if (r.text && r.text.trim() && r.error === null) said.push(r.text.trim()); }, undefined, asm());
       } catch (e) {
         ex.replaceOutput([new vscode.NotebookCellOutput([vscode.NotebookCellOutputItem.stderr(e.message)])]);
         ex.end(false, Date.now());

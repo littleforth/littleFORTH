@@ -61,7 +61,7 @@ class Console {
         const r = await forth.run(l);
         if (typed && r.ok && r.error === null && !r.restarted && !r.text.trim()) { raw(DIM(' ok') + '\n'); return; }
         if (typed) { write.fire('\r\n'); typed = false; }
-        if (r.restarted) raw(GOLD('▸ the board restarted') + '\n');
+        if (r.restarted) raw(GOLD('▸ the board restarted') + '\n' + (/\S/.test(r.restarted) ? r.restarted.replace(/\s+$/, '') + '\n' : ''));
         if (r.error !== null) raw(RED(`${r.text.replace(/ \?-\d+ ?$/, '')} ? ${B.throwText(r.error)} (${r.error})`) + '\n');
         else if (r.text.trim()) raw(r.text.replace(/\s+$/, '') + (r.ok ? DIM(' ok') : '') + '\n');
         else if (!r.ok) raw(DIM('compiling…') + '\n');

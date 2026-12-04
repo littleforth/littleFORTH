@@ -22,7 +22,7 @@ static void wr(ucell a, uint16_t x) { *(uint16_t *)P(a) = x; }
 #define POP_TOS()  h2(0xF855, 0x6B04)           /* ldr r6,[r5],#4    */
 
 /* BL (link) or B.W at site, to execution address dest */
-static void put_t4(ucell site, ucell dest, int link)
+__attribute__((noinline)) static void put_t4(ucell site, ucell dest, int link)
 {
     cell off = (cell)(dest - EX(site) - 4);
     ucell s = (off >> 24) & 1, j1 = (~(off >> 23) & 1) ^ s, j2 = (~(off >> 22) & 1) ^ s;
@@ -56,13 +56,57 @@ static int inline_copy(cell xt)
     for (int i = 0; i < n; i++) h(p[i]);
     return 1;
 }
+#ifdef BLKBASE
+#define STR_(x) #x
+#define STR(x) STR_(x)
+/* call_blk: a call from RAM to a word of a block in flash, out of BL reach, is
+   BL call_blk followed by a halfword, (xt - BLKBASE) / 2. call_blk reads the
+   halfword, returns past it, and jumps to the word, which returns straight to
+   the caller. r1 is free: a call keeps nothing in r0 to r3. */
+__attribute__((naked)) void call_blk(void)
+{
+    __asm volatile(
+        "  ldrh r1, [lr, #-1]\n"                  /* lr has the Thumb bit: the halfword */
+        "  add lr, lr, #2\n"                      /* return past it */
+        "  lsls r1, r1, #1\n"
+        "  add r1, r1, #" STR(BLKBASE) "\n"
+        "  adds r1, #1\n"                         /* the Thumb bit */
+        "  bx r1\n");
+}
+/* does_blk: a word made in RAM by a block's defining word reaches its DOES>
+   code, out of B.W reach, by B.W does_blk at +6, then (code - BLKBASE) / 2 at
+   +10. A jump, not a call: lr keeps the caller's return, and the DOES> code
+   returns there. r6 holds the body's address (+16), so the halfword is at r6 - 6. */
+__attribute__((naked)) void does_blk(void)
+{
+    __asm volatile(
+        "  ldrh r1, [r6, #-6]\n"
+        "  lsls r1, r1, #1\n"
+        "  add r1, r1, #" STR(BLKBASE) "\n"
+        "  adds r1, #1\n"                         /* the Thumb bit */
+        "  bx r1\n");
+}
+#endif
 void cg_call(cell xt)
 {
     int i = bi_index(xt);
     if (i >= 0 && (bi_flagsof(i) & BF_INLINE) && inline_copy(xt)) return;
     room();
-    ucell s = S->here; S->here += 4;
-    put_t4(s, (ucell)xt & ~1u, 1);
+    ucell s = S->here, t = (ucell)xt & ~1u;
+#ifdef BLKBASE
+    if ((ucell)(t - EX(s) - 4 + (1u << 24)) >= (1u << 25)) {      /* out of BL reach */
+        if (t - BLKBASE < 0x20000) {            /* a block word: bl call_blk, then its halfword */
+            wr(s + 4, (uint16_t)((t - BLKBASE) >> 1));
+            S->here += 2;
+            t = A(call_blk);
+        } else {                                /* building a block: the builder's veneer */
+            if (!S->farxt) throw_(-21);
+            push(xt); execute(S->farxt); t = (ucell)pop() & ~1u;
+        }
+    }
+#endif
+    S->here += 4;
+    put_t4(s, t, 1);
 }
 static void movw(int top, ucell u)              /* movw / movt r6,#u */
 {
@@ -140,6 +184,17 @@ void cg_create(void)
     tpl(T_CREATE, 6);
     C32(S->here) = x + 16; S->here += 4;
 }
-void  cg_does(ucell xt, ucell d) { put_t4((xt & ~1u) - CODE_ALIAS + 6, EX(d), 0); }
+void  cg_does(ucell xt, ucell d)
+{
+    ucell s = (xt & ~1u) - CODE_ALIAS + 6;
+#ifdef BLKBASE
+    if ((ucell)(EX(d) - EX(s) - 4 + (1u << 24)) >= (1u << 25)) {   /* a block's DOES> code, out of B.W reach: through does_blk */
+        if (d - BLKBASE >= 0x20000) throw_(-21);
+        wr(s + 4, (uint16_t)((d - BLKBASE) >> 1));
+        d = A(does_blk);
+    }
+#endif
+    put_t4(s, EX(d), 0);
+}
 ucell cg_body(ucell xt)          { return C32((xt & ~1u) - CODE_ALIAS + 12); }
 void  cg_run(cell xt)            { ((void (*)(void))(uintptr_t)xt)(); }

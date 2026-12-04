@@ -12,9 +12,9 @@
 
 \ GPIO n's events are bits 4*(n mod 8) .. +3 of register n/8
 : GPIO.IRQ-BIT ( gpio event -- mask offset )
-   SWAP 8 /MOD >R  4 * +  1 SWAP LSHIFT  R> 4 * ;
+    SWAP 8 /MOD >R  4 * +  1 SWAP LSHIFT  R> 4 * ;
 : GPIO.IRQ-ALL ( gpio -- mask offset )
-   8 /MOD 4 * >R  4 * $F SWAP LSHIFT  R> ;
+    8 /MOD 4 * >R  4 * $F SWAP LSHIFT  R> ;
 
 : GPIO.IRQ-ON  ( gpio event -- )  GPIO.IRQ-BIT IO_BANK0.PROC0_INTE0 + $2000 + ! ;   \ SET alias
 : GPIO.IRQ-OFF ( gpio event -- )  GPIO.IRQ-BIT IO_BANK0.PROC0_INTE0 + $3000 + ! ;   \ CLR alias

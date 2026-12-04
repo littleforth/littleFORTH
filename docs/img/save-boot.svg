@@ -1,0 +1,73 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="460" viewBox="0 0 880 460">
+<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#1f2328}.h{font-size:16px;font-weight:600}.b{font-size:13px;font-weight:600}.m{font-family:ui-monospace,Consolas,monospace;font-size:13px;font-weight:600}.c{font-family:ui-monospace,Consolas,monospace;font-size:12px}.f{font-size:13px;fill:#6e7781}.s{font-size:12px;fill:#57606a}.d{font-size:11.5px;fill:#57606a}.a{font-family:ui-monospace,Consolas,monospace;font-size:11px;fill:#57606a}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L 0 10 z" fill="#57606a"/></marker></defs>
+<rect width="880" height="460" rx="8" fill="#f6f8fa"/>
+<text x="40.0" y="26.0" class="h" text-anchor="start">SAVE and boot: the dictionary is copied whole, to and from the same RAM addresses</text>
+<rect x="40.0" y="64.0" width="200.0" height="70.0" rx="4" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="140.0" y="96.0" class="b" text-anchor="middle">RAM dictionary</text>
+<text x="140.0" y="112.0" class="d" text-anchor="middle">DICT0 0x2000_3000 … HERE</text>
+<rect x="320.0" y="64.0" width="90.0" height="70.0" rx="0" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="365.0" y="96.0" class="b" text-anchor="middle">header</text>
+<text x="365.0" y="112.0" class="d" text-anchor="middle">4 KB sector</text>
+<rect x="410.0" y="64.0" width="210.0" height="70.0" rx="0" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="515.0" y="96.0" class="b" text-anchor="middle">data</text>
+<text x="515.0" y="112.0" class="d" text-anchor="middle">length B, whole 256 B pages; 48 KB</text>
+<text x="320.0" y="56.0" class="b" text-anchor="start">SAVE area (flash)</text>
+<text x="320.0" y="150.0" class="a" text-anchor="start">0x1000_C000</text>
+<text x="414.0" y="150.0" class="a" text-anchor="start">0x1000_D000</text>
+<rect x="700.0" y="64.0" width="160.0" height="70.0" rx="4" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="780.0" y="96.0" class="b" text-anchor="middle">RAM dictionary</text>
+<text x="780.0" y="112.0" class="d" text-anchor="middle">same addresses</text>
+<path d="M244.0 99.0 L316.0 99.0" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="280.0" y="91.0" class="b" text-anchor="middle">SAVE</text>
+<path d="M624.0 99.0 L696.0 99.0" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="660.0" y="91.0" class="b" text-anchor="middle">boot</text>
+<text x="40.0" y="188.0" class="b" text-anchor="start">Header page (format 2): the first 256 B of the header sector, eight cells; the rest reads $FF</text>
+<rect x="40.0" y="198.0" width="102.0" height="46.0" rx="4" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="91.0" y="218.0" class="b" text-anchor="middle">magic</text>
+<text x="91.0" y="234.0" class="d" text-anchor="middle">XOR STAMP</text>
+<text x="42.0" y="258.0" class="a" text-anchor="start">+0</text>
+<rect x="142.0" y="198.0" width="102.0" height="46.0" rx="4" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="193.0" y="218.0" class="b" text-anchor="middle">format</text>
+<text x="193.0" y="234.0" class="d" text-anchor="middle">2</text>
+<text x="144.0" y="258.0" class="a" text-anchor="start">+4</text>
+<rect x="244.0" y="198.0" width="102.0" height="46.0" rx="4" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="295.0" y="218.0" class="b" text-anchor="middle">HERE</text>
+<text x="295.0" y="234.0" class="d" text-anchor="middle">at SAVE</text>
+<text x="246.0" y="258.0" class="a" text-anchor="start">+8</text>
+<rect x="346.0" y="198.0" width="102.0" height="46.0" rx="4" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="397.0" y="218.0" class="b" text-anchor="middle">LATEST</text>
+<text x="397.0" y="234.0" class="d" text-anchor="middle">at SAVE</text>
+<text x="348.0" y="258.0" class="a" text-anchor="start">+12</text>
+<rect x="448.0" y="198.0" width="102.0" height="46.0" rx="4" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="499.0" y="218.0" class="b" text-anchor="middle">length</text>
+<text x="499.0" y="234.0" class="d" text-anchor="middle">data, B</text>
+<text x="450.0" y="258.0" class="a" text-anchor="start">+16</text>
+<rect x="550.0" y="198.0" width="102.0" height="46.0" rx="4" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="601.0" y="218.0" class="b" text-anchor="middle">boot</text>
+<text x="601.0" y="234.0" class="d" text-anchor="middle">TURNKEY xt</text>
+<text x="552.0" y="258.0" class="a" text-anchor="start">+20</text>
+<rect x="652.0" y="198.0" width="102.0" height="46.0" rx="4" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="703.0" y="218.0" class="b" text-anchor="middle">crc_body</text>
+<text x="703.0" y="234.0" class="d" text-anchor="middle">of the data</text>
+<text x="654.0" y="258.0" class="a" text-anchor="start">+24</text>
+<rect x="754.0" y="198.0" width="102.0" height="46.0" rx="4" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="805.0" y="218.0" class="b" text-anchor="middle">crc_head</text>
+<text x="805.0" y="234.0" class="d" text-anchor="middle">of +0 to +27</text>
+<text x="756.0" y="258.0" class="a" text-anchor="start">+28</text>
+<text x="40.0" y="280.0" class="d" text-anchor="start">magic: $464F5254 XOR the build’s STAMP.  boot: 0 when no TURNKEY word is set.  CRC-32 as zlib: polynomial $EDB88320.</text>
+<text x="40.0" y="314.0" class="b" text-anchor="start">SAVE  (lib/rp2350/drivers/save.fth)</text>
+<text x="40.0" y="336.0" class="s" text-anchor="start">1. erase the header sector: no valid header remains</text>
+<text x="40.0" y="354.0" class="s" text-anchor="start">2. erase the data sectors the image needs (4 KB each)</text>
+<text x="40.0" y="372.0" class="s" text-anchor="start">3. write the dictionary to the data part</text>
+<text x="40.0" y="390.0" class="s" text-anchor="start">4. CRC-32 of the dictionary in RAM</text>
+<text x="40.0" y="408.0" class="s" text-anchor="start">5. write the header page last</text>
+<text x="40.0" y="426.0" class="s" text-anchor="start">   a SAVE cut short leaves no header, so no image</text>
+<text x="460.0" y="314.0" class="b" text-anchor="start">Boot  (the boot loader, board/loader.h)</text>
+<text x="460.0" y="336.0" class="s" text-anchor="start">1. header erased: no image, no message</text>
+<text x="460.0" y="354.0" class="s" text-anchor="start">2. safe mode: the image is skipped</text>
+<text x="460.0" y="372.0" class="s" text-anchor="start">3. magic and format checked: another build’s image is rejected</text>
+<text x="460.0" y="390.0" class="s" text-anchor="start">4. crc_head, then crc_body checked: a damaged image is rejected</text>
+<text x="460.0" y="408.0" class="s" text-anchor="start">5. copy length bytes to DICT0; HERE, LATEST and boot to the kernel</text>
+<text x="460.0" y="426.0" class="s" text-anchor="start">   a rejected image is reported; the dictionary starts empty</text>
+</svg>

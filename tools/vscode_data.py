@@ -60,6 +60,7 @@ WORDING = {"vtab": "the vector table", "ram_dict": "the dictionary",
            "sysv": "kernel variables (STATE BASE >IN SOURCE HERE LATEST, the input line, WORD, HOLD)",
            "S": "the pointer to the kernel variables", "dstack": "the data stack",
            "call_bi": "call_bi: calls from the dictionary into the kernel (ARMv6-M)",
+           "call_blk": "call_blk: calls from the dictionary into a block in flash (Thumb-2)",
            "crash": "the state at the last fault (pc, registers, the data stack)"}
 
 
@@ -96,7 +97,7 @@ def probe(elf, fields):
     """Constants as the board's build sees them, read back from the compiler's assembly."""
     flags, srcs = build_flags(elf)
     board = next(x for x in srcs if x.startswith("board/") and not x.endswith("cortexm.c"))
-    exprs = ["REGTABLE", "SAVE_AREA", "FLASH_AREA_SIZE", "DSTACK_GUARD", "DSTACK_CELLS", "sizeof(cell)", "KBASE", "BLOCKS"]
+    exprs = ["REGTABLE", "SAVE_AREA", "FLASH_AREA_SIZE", "DSTACK_GUARD", "DSTACK_CELLS", "sizeof(cell)", "KBASE", "BLOCKS", "BLK_BASE"]
     for f, _ in fields:
         exprs += [f"offsetof(struct sys, {f})", f"sizeof(((struct sys *)0)->{f})"]
     import tempfile
@@ -128,7 +129,8 @@ def memmap():
         f = os.path.join(ROOT, "build", elf + ".elf")
         if not os.path.exists(f):
             continue
-        k = probe(elf, fields)
+        far = any(x.startswith("-DBLKBASE") for x in build_flags(elf)[0])   # struct sys has farxt only with BLKBASE
+        k = probe(elf, [x for x in fields if far or x[0] != "farxt"])
         nm = subprocess.run(["arm-none-eabi-nm", "-n", "-S", f], capture_output=True, text=True, check=True).stdout
         sym, data = {}, []
         for ln in nm.splitlines():
@@ -145,24 +147,34 @@ def memmap():
         regions = []
         add = lambda lo, hi, name: regions.append([lo, hi, name]) if hi > lo else None
         if ".boot" in sec:
-            b = sec[".boot"]; add(b[1], b[1] + b[2], "flash: boot (the vector pair, IMAGE_DEF, the copy into RAM)")
+            b = sec[".boot"]; add(b[1], b[1] + b[2], "flash: boot (the vector pair, IMAGE_DEF, the boot loader)")
             r = sec[".ram_image"]; add(r[1], r[1] + r[2], "flash: the kernel, copied into RAM when the board starts")
             add(r[0], r[0] + r[2], "RAM: the kernel's code and constants (copied from flash)")
         else:
             t = sec[".text"]; add(t[0], t[0] + t[2], "flash: the kernel's code")
         tbl = os.path.join(ROOT, "build", table + ".tbl")
         add(k["REGTABLE"], k["REGTABLE"] + os.path.getsize(tbl), "flash: the register table (names of the chip's registers)")
+        for f, at, what in (("rp2350-asm.blk", k["BLOCKS"], "the assembler block (lib/thumb2/asm.fth, compiled)"),
+                            ("rp2350-drivers.blk", 0x10019000, "the drivers block (lib/rp2350/drivers, compiled)")):
+            blk = os.path.join(ROOT, "build", f)
+            if elf == "pico2" and k["BLOCKS"] and os.path.exists(blk):   # in pico2.uf2 (board/pico2.mk)
+                add(at, at + os.path.getsize(blk), "flash: " + what)
         mem = "flash" if k["SAVE_AREA"] < 0x20000000 and not any(lo <= k["SAVE_AREA"] < hi for lo, hi, n in regions if n.startswith("RAM")) else "memory"
         add(k["SAVE_AREA"], k["SAVE_AREA"] + k["FLASH_AREA_SIZE"], f"{mem}: the SAVE area (the dictionary SAVE wrote, restored at boot)")
         for name in data:
             lo, size = sym[name]
             if size: add(lo, lo + size, "RAM: " + (WORDING.get(name) or comment_of(name) or name))
-        if "_ebss" in sym and "_estack" in sym:
+        if "_sstack" in sym and sym["_sstack"][0] > sym["_ebss"][0]:   # a stack part of its own (pico2.ld)
+            add(sym["_ebss"][0], min(lo for lo, hi, n in regions if lo > sym["_ebss"][0]), "RAM: free")
+            add(sym["_sstack"][0], sym["_estack"][0], "RAM: the return stack (rsp grows down from the top, MSPLIM at the bottom)")
+        elif "_ebss" in sym and "_estack" in sym:
             add(sym["_ebss"][0], sym["_estack"][0], "RAM: free, then the return stack (rsp grows down from the top)")
         regions.sort()
         cells = {}
         if "sysv" in sym:
             for name, words in fields:
+                if f"offsetof(struct sys, {name})" not in k:
+                    continue
                 off, size = k[f"offsetof(struct sys, {name})"], k[f"sizeof(((struct sys *)0)->{name})"]
                 forth = name.upper() if name.upper() in BUILTINS else None          # a field the Forth word of its name reads
                 if words and words.split()[0].isupper() and len(words.split()) == 1:
@@ -182,6 +194,10 @@ def memmap():
         if "call_bi" in sym:                     # ARMv6-M: a call to flash is bl call_bi, then the xt less KBASE
             out[board]["callBi"] = sym["call_bi"][0]
             out[board]["kbase"] = k["KBASE"]
+        elif "call_blk" in sym:                  # Thumb-2 with a block: bl call_blk, then (xt less BLK_BASE) / 2
+            out[board]["callBi"] = sym["call_blk"][0]
+            out[board]["kbase"] = k["BLK_BASE"]
+            out[board]["farScale"] = 2
     return out
 
 

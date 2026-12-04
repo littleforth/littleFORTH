@@ -242,7 +242,7 @@ class Gdb {
     const h1 = hw.readUInt16LE(0), h2 = hw.readUInt16LE(2);
     if (!((h1 & 0xF800) === 0xF000 && (h2 & 0xD000) === 0xD000)) return null;
     const t = D.blTarget(h1, h2, pc), far = D.getFar();
-    if (far && t === far.callBi) return [t, 6, ((far.kbase + hw.readUInt16LE(4)) & ~1) >>> 0];   // the xt less KBASE
+    if (far && t === far.callBi) return [t, 6, D.farTarget(hw.readUInt16LE(4))];   // the xt less KBASE (call_blk: halved)
     return [t, 4, t];
   }
 

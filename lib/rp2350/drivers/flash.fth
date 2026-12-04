@@ -1,5 +1,5 @@
-\ flash.fth - SAVE and EMPTY on the Pico 2: the save area (the last 128 KB of
-\ flash) through the boot ROM's flash routines. They run with XIP off, so
+\ flash.fth - SAVE and EMPTY on the Pico 2: the save area (a 4 KB header
+\ sector at $1000C000 and 48 KB of data above it) through the boot ROM's flash routines. They run with XIP off, so
 \ nothing in flash may be read meanwhile: these words and the kernel are in RAM.
 \ INCLUDE kernel.fth
 \ INCLUDE ../../thumb2/call.fth
@@ -19,4 +19,11 @@ CHAR R CHAR P ROM CONSTANT ROM-PROGRAM
 4096 CONSTANT FLASH-PAGE   \ what FLASH-ERASE erases: one 4 KB sector
 : FLASH-ERASE ( a -- ) DINT XIP-OFF $10000000 - 4096 65536 $D8 ROM-ERASE CALL DROP XIP-ON EINT ;
 : FLASH-WRITE ( src dst n -- ) DINT XIP-OFF >R $10000000 - SWAP R> 0 ROM-PROGRAM CALL DROP XIP-ON EINT ;
-\ INCLUDE ../../save.fth
+\ INCLUDE save.fth
+\ REBOOT-SAFE ( -- )  resets the chip in safe mode: the boot loader skips the
+\ saved image, which stays in flash, and the dictionary starts empty. The
+\ request is in WATCHDOG.SCRATCH0, which keeps its value through the system
+\ reset REBOOT makes (board/pico2.c reads it). The watchdog trigger is not
+\ used: with PSM.WDSEL at 0 it resets nothing, and with WDSEL set as the SDK
+\ sets it the Pico 2 did not come back, even to the debugger (2026-12-02).
+: REBOOT-SAFE ( -- )  $5AFEB007 $400D800C !  REBOOT ;   \ WATCHDOG.SCRATCH0

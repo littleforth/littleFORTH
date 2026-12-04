@@ -11,20 +11,20 @@ CODE DUP2 ( a -- a a )  tos pushd,  ret,  END-CODE
 5 DUP2 . .
 \ BEGIN, WHILE, REPEAT,
 CODE SUM ( n -- 1+2+..+n )  r0 0 movs,
-  BEGIN,  tos 0 cmp,  ne WHILE,  r0 r0 tos adds,  tos tos 1 subs,  REPEAT,
-  tos r0 mov,  ret,  END-CODE
+    BEGIN,  tos 0 cmp,  ne WHILE,  r0 r0 tos adds,  tos tos 1 subs,  REPEAT,
+    tos r0 mov,  ret,  END-CODE
 10 SUM .  0 SUM .
 \ IF, ELSE, THEN, nested
 CODE SGN ( n -- -1|0|1 )  tos 0 cmp,
-  gt IF,  tos 1 movs,  ELSE,  lt IF,  tos -1 mov32,  THEN,  THEN,  ret,  END-CODE
+    gt IF,  tos 1 movs,  ELSE,  lt IF,  tos -1 mov32,  THEN,  THEN,  ret,  END-CODE
 5 SGN .  -5 SGN .  0 SGN .
 \ an IT block
 CODE MAX2 ( a b -- max )  r0 popd,  tos r0 cmp,  lt it,  tos r0 mov,  ret,  END-CODE
 3 9 MAX2 .  9 3 MAX2 .  -4 -7 MAX2 .
 \ UNTIL, and a divide
 CODE DIGITS ( u -- n )  r0 0 movs,  r1 10 movs,
-  BEGIN,  r0 r0 1 adds,  tos tos r1 udiv,  tos 0 cmp,  eq UNTIL,
-  tos r0 mov,  ret,  END-CODE
+    BEGIN,  r0 r0 1 adds,  tos tos r1 udiv,  tos 0 cmp,  eq UNTIL,
+    tos r0 mov,  ret,  END-CODE
 12345 DIGITS .  0 DIGITS .  4294967295 DIGITS .
 \ calling Forth words: lr saved around the calls
 : TWICE ( n -- 2n ) 2* ;

@@ -212,11 +212,12 @@ class Forth extends EventEmitter {
   // Lines from B.expand; onLine(i, line, reply). -> the result of B.sendLines
   // byWord(line): inside definitions send that line a word at a time, so the debugger
   // can stop on each word (about three times the exchanges).
-  async send(lines, onLine, byWord = () => true) {
+  // asm: names for ARM-syntax CODE blocks (model.Index asmNames).
+  async send(lines, onLine, byWord = () => true, asm = {}) {
     this.stop = { stopped: false };
     const stop = this.stop;
     let res;
-    try { res = await this.job(link => B.sendLines(link, lines, { onLine, stop, map: this.lineMap, byWord })); }
+    try { res = await this.job(link => B.sendLines(link, lines, { onLine, stop, map: this.lineMap, byWord, asm })); }
     finally { if (this.stop === stop) this.stop = null; }
     await this.refresh({ words: true });
     return res;

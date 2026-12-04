@@ -57,6 +57,7 @@ function register(context, session, env) {
         // Never probe the port: connecting to a GDB server halts the CPU. Start
         // OpenOCD when that's the setup; if the port is taken, a server is there.
         startServer: async (host, port) => {
+          if (require('./probe').started()) return null;              // the Pins tab's OpenOCD has the probe: use it
           let cmd = conf().get('openocd');
           if (cmd && typeof cmd === 'string') cmd = cmd.match(/"[^"]*"|\S+/g).map(x => x.replace(/^"|"$/g, ''));
           // a gdb in forth.json is a server you run yourself (the Connection panel's 'already running')
@@ -88,8 +89,9 @@ function register(context, session, env) {
       return new vscode.DebugAdapterInlineImplementation(a);
     },
   }));
-  sub(vscode.debug.onDidTerminateDebugSession(s => { if (s.type === 'forth') { session.debug = null; session.show(); } }));
-  sub(vscode.debug.onDidStartDebugSession(s => { if (s.type === 'forth') session.show(); }));
+  // a debug session may use the OpenOCD the Pins tab started (probe.js): kept while it runs
+  sub(vscode.debug.onDidTerminateDebugSession(s => { if (s.type === 'forth') { session.debug = null; session.show(); require('./probe').setKeep(false); } }));
+  sub(vscode.debug.onDidStartDebugSession(s => { if (s.type === 'forth') { require('./probe').setKeep(true); session.show(); } }));
 
   sub(vscode.commands.registerCommand('forth.debug', async () => {
     if (vscode.debug.activeDebugSession && vscode.debug.activeDebugSession.type === 'forth') return;

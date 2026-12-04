@@ -3,17 +3,36 @@
  * NIRQ and irq_entry (see mps2.c). */
 #include "forth.h"
 
-extern uint32_t _sidata, _sdata, _edata, _sbss, _ebss, _estack;
+extern uint32_t _sbss, _ebss, _estack;
 void board_init(void);
 
+/* RAM_IMAGE (the M33 test board, an505.ld): the kernel runs from RAM, as on the
+   Pico 2. reset() runs from flash and copies the kernel's code and data there.
+   Otherwise the code runs from flash and only .data is copied. */
+#ifdef RAM_IMAGE
+extern uint32_t _ram_lma, _ram_start, _ram_end, _sstack;
+#define FIRST _ram_lma
+#define START _ram_start
+#define END   _ram_end
+#define LIMIT _sstack
+#define BOOT_TEXT __attribute__((section(".boot_text")))
+#else
+extern uint32_t _sidata, _sdata, _edata;
+#define FIRST _sidata
+#define START _sdata
+#define END   _edata
+#define LIMIT _ebss
+#define BOOT_TEXT
+#endif
+
 void reset(void) __attribute__((noreturn));
-void reset(void)
+BOOT_TEXT void reset(void)
 {
 #ifdef __ARM_ARCH_8M_MAIN__
-    __asm volatile("msr msplim, %0" : : "r"((uint32_t)&_ebss));   /* see fault() in hw.c */
+    __asm volatile("msr msplim, %0" : : "r"((uint32_t)&LIMIT));   /* see fault() in hw.c */
 #endif
-    uint32_t *s = &_sidata, *d = &_sdata;
-    while (d < &_edata) *d++ = *s++;
+    uint32_t *s = &FIRST, *d = &START;
+    while (d < &END) *d++ = *s++;
     for (d = &_sbss; d < &_ebss; ) *d++ = 0;
     board_init();
     kernel_init();

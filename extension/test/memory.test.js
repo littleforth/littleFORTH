@@ -63,8 +63,8 @@ test('labels: what a cell points at', () => {
   assert.strictEqual(M.labelOf(0xFFFFFFFF, ctx), null, 'erased flash');
   assert.strictEqual(M.labelOf(0x464F665B, ctx), null, 'data in the peripheral range');
   assert.strictEqual(M.labelOf(0xF000D306, ctx), null, 'an instruction in the CPU register range');
-  assert.strictEqual(M.labelOf(0x20000110, ctx).text, '→ kernel (exe)');
-  assert.strictEqual(M.ownerOf(0x103E0000, ctx), 'save area');
+  assert.strictEqual(M.labelOf(0x20001010, ctx).text, '→ kernel (exe)');
+  assert.strictEqual(M.ownerOf(0x1000D000, ctx), 'save area');
   assert.strictEqual(M.ownerOf(r[1].body, ctx), 'HITS: body');
   assert.strictEqual(M.ownerOf(LED + 2, ctx), 'LED-INIT: header');
 });
@@ -95,7 +95,7 @@ test('the budget: bytes by word, older copies counted', () => {
 const UF2 = path.resolve(__dirname, '..', 'firmware', 'pico2.uf2');
 test('the firmware file: the kernel in RAM is read from its copy in flash', { skip: !fs.existsSync(UF2) && 'no firmware/pico2.uf2' }, () => {
   const rd = M.imageReader(UF2, 'Pico 2');
-  const inRam = rd(0x20000110, 64), inFlash = rd(0x10000068, 64);
+  const inRam = rd(0x20001000, 64), inFlash = rd(0x10001000, 64);
   assert.ok(inRam.every(b => b !== null));
   assert.deepStrictEqual(inRam, inFlash);
   assert.ok(rd(0x20003084, 4).every(b => b === null), 'the dictionary is not in the file');
@@ -119,13 +119,13 @@ test('register space: only registers safe to read are read', async () => {
 });
 
 test('the close-up: the region shown and its neighbours, named, HERE inside', () => {
-  const ctx = { here: 0x20002284, recs: [{ h: 0x20002188, name: 'X', lo: 0x20002190, hi: 0x20002284 }] };
-  const html = M.mapHtml('Pico 2', ctx, 0x20002204, null);
+  const ctx = { here: 0x20003284, recs: [{ h: 0x20003188, name: 'X', lo: 0x20003190, hi: 0x20003284 }] };
+  const html = M.mapHtml('Pico 2', ctx, 0x20003204, null);
   const zoom = html.slice(html.indexOf('class="zbar"'));
-  assert.match(zoom, /zseg dict cur[^]*<span>dictionary<\/span><small>64 KB/);
-  assert.match(zoom, /recovery point/);
-  assert.match(zoom, /kernel: variables/);
-  assert.match(zoom, /title="HERE \$20002284"/);
+  assert.match(zoom, /zseg dict cur[^]*<span>dictionary<\/span><small>48 KB/);
+  assert.match(zoom, /kernel \(exe\)/);
+  assert.match(zoom, /return stack/);
+  assert.match(zoom, /title="HERE \$20003284"/);
   assert.match(html, /not to scale/);
   assert.strictEqual(M.mapHtml('Pico 2', ctx, 0x30000000, null).includes('class="zbar"'), false, 'none outside the map');
   const regs = M.mapHtml('Pico 2', ctx, 0xD0000010, null);

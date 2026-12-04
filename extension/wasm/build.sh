@@ -9,5 +9,5 @@ clang --target=wasm32 -O2 -std=gnu11 -fwrapv -nostdlib -ffreestanding -fno-built
   -include extension/wasm/sjlj.h -D__builtin_setjmp=wsetjmp -D__builtin_longjmp=wlongjmp \
   -Wl,--no-entry -Wl,--export=__stack_pointer -Wl,--initial-memory=4194304 \
   -o extension/wasm/forth.wasm \
-  src/hw.c src/interp.c src/io.c src/words.c src/cg_token.c extension/wasm/board.c
+  src/hw.c src/interp.c src/io.c src/words.c src/cg_token.c src/rt/regfind.c extension/wasm/board.c
 ls -l extension/wasm/forth.wasm

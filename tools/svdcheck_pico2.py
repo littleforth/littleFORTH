@@ -40,6 +40,9 @@ ADDR = [  # (peripheral, register, address used)
     ("UART0", "UARTDR", 0x40070000), ("UART0", "UARTFR", 0x40070018), ("UART0", "UARTIBRD", 0x40070024),
     ("UART0", "UARTFBRD", 0x40070028), ("UART0", "UARTLCR_H", 0x4007002C), ("UART0", "UARTCR", 0x40070030),
     ("UART0", "UARTIMSC", 0x40070038), ("UART0", "UARTICR", 0x40070044),
+    ("WATCHDOG", "CTRL", 0x400D8000), ("WATCHDOG", "REASON", 0x400D8008),
+    ("WATCHDOG", "SCRATCH0", 0x400D800C), ("WATCHDOG", "SCRATCH1", 0x400D8010),
+    ("PPB", "SYST_CSR", 0xE000E010), ("PPB", "SYST_RVR", 0xE000E014), ("PPB", "SYST_CVR", 0xE000E018),
 ]
 BITS = [  # (peripheral, register, field, bit position used)
     ("RESETS", "RESET", "IO_BANK0", 6), ("RESETS", "RESET", "PADS_BANK0", 9),
@@ -57,6 +60,8 @@ BITS = [  # (peripheral, register, field, bit position used)
     ("UART0", "UARTLCR_H", "FEN", 4), ("UART0", "UARTCR", "UARTEN", 0), ("UART0", "UARTCR", "TXE", 8),
     ("UART0", "UARTCR", "RXE", 9), ("UART0", "UARTIMSC", "RXIM", 4), ("UART0", "UARTIMSC", "RTIM", 6),
     ("UART0", "UARTICR", "RTIC", 6),
+    ("WATCHDOG", "CTRL", "ENABLE", 30), ("WATCHDOG", "CTRL", "TRIGGER", 31), ("WATCHDOG", "REASON", "TIMER", 0),
+    ("PPB", "SYST_CSR", "COUNTFLAG", 16), ("PPB", "SYST_CSR", "CLKSOURCE", 2), ("PPB", "SYST_CSR", "ENABLE", 0),
 ]
 ENUMS = [  # (peripheral, register, field, enumerated value name, value used)
     ("XOSC", "CTRL", "FREQ_RANGE", "1_15MHZ", 0xAA0), ("XOSC", "CTRL", "ENABLE", "ENABLE", 0xFAB),
@@ -113,6 +118,7 @@ for name, code in [("CONNECT_INTERNAL_FLASH", "IF"), ("FLASH_EXIT_XIP", "EX"), (
     m = re.search(r"ROM_FUNC_%s\s+ROM_TABLE_CODE\('(.)', '(.)'\)" % name, open(os.path.join(SDK, "src/rp2_common/boot_bootrom_headers/include/boot/bootrom_constants.h")).read())
     say(m and m.group(1) + m.group(2) == code, f"ROM_FUNC_{name:22} used '{code}'  sdk '{m.group(1) + m.group(2) if m else '?'}'")
 am = hdr("src/rp2350/hardware_regs/include/hardware/regs/addressmap.h")
+say(ev("REG_ALIAS_SET_BITS", am) == 0x2000, "REG_ALIAS_SET_BITS used 0x2000 (REBOOT-SAFE, flash.fth)  sdk 0x%X" % ev("REG_ALIAS_SET_BITS", am))
 say(ev("REG_ALIAS_CLR_BITS", am) == 0x3000, "REG_ALIAS_CLR_BITS used 0x3000  sdk 0x%X" % ev("REG_ALIAS_CLR_BITS", am))
 cl = open(os.path.join(SDK, "src/rp2_common/hardware_clocks/include/hardware/clocks.h")).read()
 say("(1500 * MHZ)" in cl and re.search(r"#else\s*\n#define PLL_SYS_POSTDIV1\s+5", cl) and re.search(r"#define PLL_SYS_POSTDIV2\s+2", cl),

@@ -19,6 +19,9 @@
 // ISB), short branches only, `ldr rd, =value` from a literal pool after the
 // code, and `bl WORD` to flash through call_bi (opts.far(name) gives
 // {callBi, off}: bl call_bi, then off, the word's xt less KBASE).
+// Thumb-2 boards with a block in flash: opts.far gives {callBi, off} for a
+// word of the block out of BL reach: bl call_blk, then off, (xt less
+// BLK_BASE) / 2.
 'use strict';
 
 const REGS = { sp: 13, lr: 14, pc: 15, ip: 12, fp: 11, tos: 6, psp: 5 };
@@ -458,7 +461,7 @@ function assemble(lines, opts = {}) {
         if (!local) {
           if (mn.base === 'cbz' || mn.base === 'cbnz') fail(`${target.name}: cbz and cbnz reach only a label ahead`);
           it.size = 4; it.branch.word = target.name;
-          if (v6m && mn.base === 'bl' && opts.far && opts.far(target.name)) it.size = 6;   // bl call_bi, halfword
+          if (mn.base === 'bl' && opts.far && opts.far(target.name)) it.size = 6;   // bl call_bi or call_blk, halfword
           if (v6m && mn.base === 'b') fail(`b ${target.name}: ARMv6-M's b reaches 2 KB, not a word; use bl`);
         }
         if (v6m && mn.width === '.w' && mn.base !== 'bl') fail(`${p.inst.word}: no 32-bit branch on ARMv6-M (Cortex-M0)`);
@@ -504,7 +507,7 @@ function assemble(lines, opts = {}) {
   for (let pass = 0; pass < 20; pass++) {
     const off = offsets(); let changed = false;
     items.forEach((it, i) => {
-      if (!it.branch || it.size === 4) return;
+      if (!it.branch || it.size >= 4) return;   // 4: wide already; 6: bl call_bi or call_blk
       let d;
       try { d = target(it, i, off) - (off[i] + 4); } catch (e) { return; }
       const ok = it.mn.base === 'b' && it.mn.cond === null && it.itn === 0 ? d >= -2048 && d <= 2046
@@ -523,7 +526,7 @@ function assemble(lines, opts = {}) {
       if (it.branch) {
         const at = base + off[i];
         let dest;
-        if (it.branch.word !== undefined && it.size === 6) {           // ARMv6-M: bl call_bi, xt less KBASE
+        if (it.branch.word !== undefined && it.size === 6) {           // bl call_bi (xt less KBASE) or call_blk ((xt less BLK_BASE) / 2)
           const f = opts.far(it.branch.word);
           const d6 = f.callBi - (at + 4);
           if (opts.base !== undefined && (d6 < -(1 << 24) || d6 >= 1 << 24)) fail('call_bi is out of reach');   // no base: a first pass

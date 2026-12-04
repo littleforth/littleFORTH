@@ -59,12 +59,13 @@ const msg = m => `data-msg="${esc(JSON.stringify(m))}"`;
 function wordHtml(w, uses) {
   const where = [];
   if (w.source) where.push(`<a ${msg({ cmd: 'open', path: w.source.path, line: w.source.line })}>${esc(path.basename(w.source.path))}:${w.source.line + 1}</a>`);
+  if (w.firmware) where.push('in the firmware (library block)');
   if (w.kind === 'builtin') where.push(`primitive${w.group ? ' · ' + esc(w.group) : ''}${w.inline ? ' · copied inline' : ''}`);
   if (w.lo !== undefined) where.push(`code $${hex8(w.lo)} · ${w.hi - w.lo} bytes`);
-  if (w.onBoard) where.push(`<a ${msg({ cmd: 'memory', name: w.kind === 'builtin' ? "' " + w.name : w.name })}>Show in Memory</a>`);
+  if (w.onBoard) where.push(`<a ${msg({ cmd: 'memory', name: w.kind === 'builtin' || w.firmware ? "' " + w.name : w.name })}>Show in Memory</a>`);
   if (w.older) where.push(`<span class="warn">${w.older} older version${w.older > 1 ? 's' : ''} still on the board</span>`);
   const link = n => `<a ${msg({ cmd: 'inspect', name: n })}>${esc(n)}</a>`;
-  const src = w.source ? `<pre>${esc(w.source.text)}</pre>` : `<p class="meta">${w.kind === 'builtin' ? 'primitive (kernel)' : 'no source'}</p>`;
+  const src = w.source ? `<pre>${esc(w.source.text)}</pre>` : `<p class="meta">${w.kind === 'builtin' ? 'primitive (kernel)' : w.firmware ? 'compiled into the firmware; its source file is not open' : 'no source'}</p>`;
   const dis = w.rows.length ? `<table><tr><th>Address</th><th>Code</th><th>Forth</th></tr>${w.rows.map(r =>
     `<tr><td class="a">${hex8(r.addr)}</td><td>${esc(r.ins)}</td><td class="f">${r.forth && /^[^\s]+$/.test(r.forth) && !r.forth.startsWith('$') ? link(r.forth) : esc(r.forth || '')}</td></tr>`).join('')}</table>`
     : `<p class="meta">${esc(w.why || 'Nothing to decompile.')}</p>`;

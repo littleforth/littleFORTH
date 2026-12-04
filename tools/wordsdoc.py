@@ -32,20 +32,39 @@ for k in hdict.keys:
 def cell(s):
     return s.replace("|", "\\|")
 
-doc = wordhelp.__doc__.split("\n\n", 1)[0]
-notation = re.search(r"Stack notation:.*", wordhelp.__doc__, re.S).group(0).replace("\n", " ").strip()
+NOTATION = [("n", "a signed number, one cell (32 bits)"), ("u", "an unsigned number, one cell"),
+            ("x", "any cell"), ("d", "a signed double-cell number (64 bits)"),
+            ("ud", "an unsigned double-cell number"), ("a", "an address"), ("c", "a character, or a byte"),
+            ("h", "a 16-bit halfword"), ("f", "a flag: 0 is false, -1 (every bit set) is true"),
+            ("xt", "an execution token: the address of a word's code"),
+            ("q, r", "a quotient and a remainder"), ('"name"', "the next word in the input line")]
 md = ["# Words", "",
-      "Every word built into the kernel. The driver libraries add more: see",
-      "[lib/rp2350/drivers/README.md](../lib/rp2350/drivers/README.md).", "",
-      notation, "",
-      "Numbers take Forth 2012 prefixes: `$FF` hex, `#10` decimal, `%101` binary, `'A'` a character.",
-      "Register names (`UART0.UARTDR`, `IO_BANK0`) need nothing loaded: the board carries a",
-      "table of them (see [architecture.md](architecture.md), section 8).", "",
-      "On the Pico 2, `SAVE` and `EMPTY` are Forth, not built in: `\\ INCLUDE flash.fth`",
-      "(in `lib/rp2350/drivers`) adds them.", "",
-      "Made by `tools/wordsdoc.py` from `tools/wordhelp.py`; do not edit.", ""]
+      "This list gives every word built into the kernel, grouped by purpose. The",
+      "drivers and the assembler add further words; on the Pico 2 they are compiled",
+      "into the firmware. The drivers' words are listed in",
+      "[lib/rp2350/drivers/README.md](../lib/rp2350/drivers/README.md). The list is",
+      "made by `tools/wordsdoc.py` from `tools/wordhelp.py`, which also supplies the",
+      "text the VS Code extension shows on hover; it is not edited by hand.", "",
+      "The stack action of each word is shown as the items on the stack before and",
+      "after the word executes, in the form `( before -- after )`, with the top of",
+      "the stack on the right. `( R: ... )` shows the return stack in the same way.",
+      "The items are represented by these symbols:", "",
+      "| Symbol | Meaning |", "|---|---|"] + [f"| {cell(k)} | {cell(v)} |" for k, v in NOTATION] + ["",
+      "Numbers are typed in the current base, or with a Forth 2012 prefix: `$FF`",
+      "is hexadecimal, `#10` decimal, `%101` binary, and `'A'` the code of a",
+      "character. Register names such as `UART0.UARTDR` and `IO_BANK0` need nothing",
+      "to be loaded, because the firmware holds a table of them",
+      "([architecture.md](architecture.md), section 8).", "",
+      "On the Pico 2, `SAVE` and `EMPTY` are written in Forth and are not built in.",
+      "They are added by `\\ INCLUDE flash.fth`, from `lib/rp2350/drivers`.", "",
+      "The file `lib/words.fth` adds the following Forth 2012 words, which are not",
+      "built in: `VALUE` and `TO`; `DEFER`, `IS`, `DEFER!`, `DEFER@` and `ACTION-OF`;",
+      "`CASE`, `OF`, `ENDOF` and `ENDCASE`; and `PICK`. The file `lib/marker.fth`",
+      "adds `MARKER`, and is loaded after `flash.fth`, whose addresses it uses. Each",
+      "word is described in its file. A file is loaded with `\\ INCLUDE` and the",
+      "path to the file.", ""]
 for g, words in out.items():
-    md += [f"## {g[0].upper() + g[1:]}", "", "| Word | Stack | What it does |", "|---|---|---|"]
+    md += [f"## {g[0].upper() + g[1:]}", "", "| Word | Stack action | Description |", "|---|---|---|"]
     for w in words:
         st, what = wordhelp.H[w]
         md.append(f"| `{cell(w)}` | `{cell(st)}` | {cell(what)} |")

@@ -1,5 +1,5 @@
 // overview.js - one panel with tabs as the place to start
-// (dev/todo-ui-ideas.md; the look: the panel mockups): Words, Memory, Inspect
+// (dev/design/todo-ui-ideas.md; the look: the panel mockups): Words, Memory, Inspect
 // and Pins.
 // Colours: the mockups' accent and region colours; the theme's for the rest.
 'use strict';
@@ -11,6 +11,9 @@ const B = require('./board');
 const live = require('./live');
 const PD = require('./periphdata');
 const { readPico2, PICO2 } = require('./boardpic');
+const P = require('./probe');
+const PV = require('./periphview');
+const LIVE = ['Pins', 'Analog', 'PWM', 'Buses'];     // the tabs that read the board while shown
 const { nonce } = require('./views');
 const MAPS = require('../boards').maps;
 const BUILTINS = require('../data/builtins.json');
@@ -32,7 +35,8 @@ class Overview {
     this.vscode = vscode; this.forth = forth; this.lang = lang; this.memory = memory;
     this.panel = null;
     this.deepest = 0;          // deepest data stack seen since connecting (by the extension's reads)
-    this.pinsOn = false; this.paused = false; this.cfg = null; this.cfgAt = 0; this.sent = '';
+    this.pinsOn = false; this.paused = false; this.cfg = null; this.cfgAt = 0; this.sent = ''; this.probeRetry = 0; this.liveTab = null;
+    this.lv = { on: [0, 1, 2], win: 5, all: false, run: false, samples: [], cs: null, why: null, rate: 0 };
     forth.on('state', s => { if (s === 'off' || s === 'lost') { this.deepest = 0; this.rdeep = 0; this.cfg = null; this.postCfg(); } this.draw(); });
     forth.on('changed', () => this.draw());
   }
@@ -44,11 +48,12 @@ class Overview {
     if (this.panel) { this.panel.reveal(); if (this.want) this.panel.webview.postMessage(this.want); return this.draw(); }
     this.panel = vscode.window.createWebviewPanel('forth.overview', 'littleFORTH', vscode.ViewColumn.Beside, { enableScripts: true, retainContextWhenHidden: true });
     this.panel.onDidDispose(() => { this.panel = null; this.sent = ''; });
-    if (this.panel.onDidChangeViewState) this.panel.onDidChangeViewState(() => this.pinLoop());
+    if (this.panel.onDidChangeViewState) this.panel.onDidChangeViewState(() => { this.pinLoop(); this.liveLoop(); });
     this.panel.webview.onDidReceiveMessage(m => {
       if (m.ready) { this.panel.webview.postMessage({ builtins: BUILT, layout: PICO2 }); if (this.want) this.panel.webview.postMessage(this.want); this.draw(); }
       else if (m.inspect) this.inspect(m.inspect).catch(() => {});
-      else if (m.tab !== undefined) { this.pinsOn = m.tab === 'Pins'; this.cfgAt = 0; this.pinLoop(); }
+      else if (m.tab !== undefined) { this.pinsOn = m.tab === 'Pins'; this.liveTab = m.tab; this.cfgAt = 0; this.pinLoop(); this.liveLoop(); }
+      else if (m.lv) { Object.assign(this.lv, m.lv); this.liveLoop(); }
       else if (m.pause !== undefined) { this.paused = m.pause; this.pinLoop(); }
       else if (m.drive !== undefined) this.drive(m.drive).catch(() => {});
       else if (m.ctrl !== undefined) vscode.commands.executeCommand('forth.inspect', `IO_BANK0.GPIO${m.ctrl}_CTRL`);
@@ -83,7 +88,7 @@ class Overview {
       name: w.name, kind: w.kind, stack: w.stack || '', help: w.help || '', group: w.group || '', why: w.why || '',
       source: src ? { text: src.text, file: this.rel(src.path), line: src.line + 1 } : null,
       header: w.header === undefined ? null : hex8(w.header), lo: w.lo === undefined ? null : hex8(w.lo), size: w.lo === undefined ? null : w.hi - w.lo,
-      older: w.older || 0, calls: w.calls || [], inlined: inl,
+      older: w.older || 0, calls: w.calls || [], inlined: inl, firmware: !!w.firmware,
       used: [...new Set(usedBy(ix, w.name).map(u => u.name))],
       rows, dump: w.dump ? { addr: w.dump.addr, head: w.dump.head, bytes: [...w.dump.bytes] } : null,
     } });
@@ -95,8 +100,10 @@ class Overview {
     this.sent = k; this.panel.webview.postMessage({ pincfg: this.cfg });
   }
 
-  // While the Pins tab shows: SIO's three registers as fast as the console allows,
-  // each pin's set-up every 2 s
+  // While the Pins tab shows: SIO's three registers, each pin's set-up every 2 s.
+  // Through the Debug Probe when there is one (probe.js): while the program runs,
+  // 50 samples a batch, each with the board's microsecond time. Otherwise through
+  // the console, as fast as it allows, at the ok prompt only.
   async pinLoop() {
     if (this.looping) return;
     this.looping = true;
@@ -104,15 +111,80 @@ class Overview {
       while (this.panel && this.panel.visible && this.pinsOn && !this.paused) {
         const f = this.forth, ad = this.memory && this.memory.session && this.memory.session.debug;
         if (this.board() !== 'Pico 2') { this.cfg = { why: 'Pico 2 only.' }; this.postCfg(); break; }
+        const p = f.connected && Date.now() > this.probeRetry ? await P.open(this.board()).catch(() => null) : null;
+        if (!p && f.connected) this.probeRetry = Date.now() + 5000;      // no probe: the console, and try again in 5 s
+        if (p) {
+          try {
+            if (Date.now() - this.cfgAt > 2000) { this.cfg = await readPins(p); if (this.cfg.pins) this.cfg.names = this.pinNames(); this.cfg.via = 'probe'; this.cfgAt = Date.now(); this.postCfg(); }
+            const ss = await p.samples(SIO().cells, 50);
+            const now = Date.now(), last = ss[ss.length - 1].us;      // the last sample is now; the others by the board's clock
+            if (this.panel) this.panel.webview.postMessage({ pinsamps: ss.map(s => [now - ((last - s.us) >>> 0) / 1000, ...s.v]) });
+          } catch { P.release(); this.probeRetry = Date.now() + 5000; await sleep(300); }
+          continue;
+        }
         if (!f.connected || f.state !== 'ready' || !f.link.interpreting || (ad && ad.halted)) { await sleep(300); continue; }
         try {
-          if (Date.now() - this.cfgAt > 2000) { this.cfg = await f.link.locked(() => readPins(f.link)); if (this.cfg.pins) this.cfg.names = this.pinNames(); this.cfgAt = Date.now(); this.postCfg(); }
+          if (Date.now() - this.cfgAt > 2000) { this.cfg = await f.link.locked(() => readPins(f.link)); if (this.cfg.pins) this.cfg.names = this.pinNames(); this.cfg.via = 'console'; this.cfgAt = Date.now(); this.postCfg(); }
           const [i, o, e] = await f.link.locked(() => B.readCells(f.link, SIO().cells));
           if (this.panel) this.panel.webview.postMessage({ pinsamp: [Date.now(), i, o, e] });
         } catch { await sleep(300); }
         await sleep(20);
       }
-    } finally { this.looping = false; }
+    } finally { this.looping = false; if (!this.liveShown()) P.release(); }
+  }
+
+  liveShown() { return !!(this.panel && this.panel.visible && LIVE.includes(this.liveTab)); }
+
+  // A reader for the Analog, PWM and Buses tabs: the Debug Probe, or the console
+  // at the ok prompt (null: neither now). Analog needs the probe (it writes).
+  async reader() {
+    const f = this.forth;
+    if (!f.connected) return null;
+    const p = Date.now() > this.probeRetry ? await P.open(this.board()).catch(() => null) : null;
+    if (p) return p;
+    this.probeRetry = Date.now() + 5000;
+    if (f.state !== 'ready' || !f.link.interpreting) return null;
+    return { readCells: addrs => f.link.locked(() => B.readCells(f.link, addrs)) };
+  }
+
+  // While the Analog, PWM or Buses tab shows: read and draw it (PWM and Buses
+  // twice a second; Analog as fast as the probe converts, while started)
+  async liveLoop() {
+    if (this.liveLooping) return;
+    this.liveLooping = true;
+    const post = (tab, html) => { if (this.panel) this.panel.webview.postMessage({ live: { tab, html } }); };
+    const lv = this.lv;
+    let adcHeld = null;                // the probe and CS while the ADC is taken over
+    const giveBack = async () => { if (adcHeld) { const [p, cs] = adcHeld; adcHeld = null; await PV.adcRestore(p, cs).catch(() => {}); } };
+    try {
+      while (this.liveShown() && this.liveTab !== 'Pins') {
+        const tab = this.liveTab;
+        if (this.board() !== 'Pico 2') { post(tab, '<div class="why dim">Pico 2 only.</div>'); break; }
+        if (tab !== 'Analog' || !lv.run) await giveBack();
+        const r = await this.reader().catch(() => null);
+        if (!r) { post(tab, `<div class="why dim">${this.forth.connected ? 'Waiting for the ok prompt (or connect the Debug Probe).' : 'Not connected.'}</div>`); await sleep(500); continue; }
+        try {
+          if (tab === 'PWM') { post(tab, PV.pwmHtml(await PV.readPwm(r), lv.all)); await sleep(500); }
+          else if (tab === 'Buses') { post(tab, PV.busHtml(await PV.readBuses(r))); await sleep(500); }
+          else if (tab === 'Analog') {
+            if (!lv.run || !lv.on.length) { lv.rate = 0; post(tab, PV.analogHtml({ ...lv, running: false })); await sleep(300); continue; }
+            if (!r.probe) { lv.why = 'Analog needs the Debug Probe: each conversion is started through it.'; post(tab, PV.analogHtml({ ...lv, running: false })); await sleep(500); continue; }
+            if (!adcHeld) {
+              const a = await PV.adcState(r);
+              if (a.why) { lv.why = a.why; post(tab, PV.analogHtml({ ...lv, running: false })); await sleep(1000); continue; }
+              adcHeld = [r, a.cs]; lv.why = null;
+            }
+            const t0 = Date.now(), ss = await PV.adcSamples(r, lv.on, 20);
+            const now = Date.now(), last = ss[ss.length - 1].us;
+            for (const x of ss) lv.samples.push({ t: now - ((last - x.us) >>> 0) / 1000, raw: x.raw });
+            let k = 0; while (k < lv.samples.length && lv.samples[k].t < now - 62000) k++; if (k) lv.samples.splice(0, k);
+            lv.rate = 20 * lv.on.length / Math.max(0.001, (now - t0) / 1000);
+            lv.why = ss.some(x => Object.values(x.raw).every(v => v === null)) ? 'Some conversions did not finish: is clk_adc running (ADC.INIT)?' : null;
+            post(tab, PV.analogHtml({ ...lv, running: true }));
+          }
+        } catch (e) { if (r.probe) { adcHeld = null; P.release(); this.probeRetry = Date.now() + 5000; } await sleep(300); }
+      }
+    } finally { await giveBack(); this.liveLooping = false; if (!this.liveShown()) P.release(); }
   }
 
   // Your CONSTANTs on the board whose value is a GPIO number: {g: [names]}
@@ -283,6 +355,13 @@ footer { margin-top: auto; height: 26px; flex: none; display: flex; align-items:
 .key span { display: flex; align-items: center; gap: 8px; font-size: 12px; }
 #pnew { width: 9em; background: var(--vscode-input-background); color: var(--vscode-input-foreground); border: 1px solid var(--vscode-input-border, var(--line)); border-radius: 4px; padding: 7px 8px; font: inherit; }
 .pnote { padding: 12px 16px; max-width: 760px; }
+.lcards { display: flex; flex-wrap: wrap; gap: 16px; padding: 16px; }
+.lcard { flex: 1 1 340px; max-width: 520px; background: var(--card); border-radius: 6px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
+.lcard.off { opacity: .6; }
+.lhead { display: flex; gap: 12px; align-items: baseline; }
+.kvr { display: grid; grid-template-columns: max-content minmax(0, 1fr); column-gap: 14px; row-gap: 4px; font-size: 12px; }
+.lch { display: grid; grid-template-columns: 110px 110px 70px minmax(0, 1fr); column-gap: 10px; align-items: center; font-size: 12px; }
+.lch svg { display: block; width: 100%; height: 40px; }
 .chips { display: flex; flex-wrap: wrap; gap: 8px; padding: 12px 16px; border-bottom: 1px solid var(--line); }
 .chip { background: var(--card); border-radius: 4px; padding: 6px 10px; }
 .chip .w, .chip b { color: var(--accent); font-weight: 600; }
@@ -367,7 +446,7 @@ aside { flex: 1 1 280px; display: flex; flex-direction: column; gap: 16px; }
 .bytes .hl { background: var(--accent-sel); color: var(--vscode-foreground); }
 .why { padding: 16px; }
 </style></head><body>
-<nav><b>littleFORTH</b><button data-tab="Words">Words</button><button data-tab="Memory">Memory</button><button data-tab="Inspect">Inspect</button><button data-tab="Pins">Pins</button><span class="grow"></span><span class="dim" id="conn"></span></nav>
+<nav><b>littleFORTH</b><button data-tab="Words">Words</button><button data-tab="Memory">Memory</button><button data-tab="Inspect">Inspect</button><button data-tab="Pins">Pins</button><button data-tab="Analog">Analog</button><button data-tab="PWM">PWM</button><button data-tab="Buses">Buses</button><span class="grow"></span><span class="dim" id="conn"></span></nav>
 
 <section class="pane" id="t-Words">
 <div class="body">
@@ -407,11 +486,26 @@ aside { flex: 1 1 280px; display: flex; flex-direction: column; gap: 16px; }
 </div>
 <div id="pv-Board"></div>
 </section>
+
+<section class="pane" id="t-Analog">
+<div class="ptools"><button class="btn" id="arun">Start</button><div class="seg3" id="achs"><button data-ach="0">ADC0</button><button data-ach="1">ADC1</button><button data-ach="2">ADC2</button><button data-ach="3">ADC3</button><button data-ach="4">temp</button></div>
+<span class="grow"></span><span class="dim">window</span><div class="seg3"><button data-awin="5">5 s</button><button data-awin="20">20 s</button><button data-awin="60">60 s</button></div></div>
+<div id="lv-Analog"></div>
+</section>
+
+<section class="pane" id="t-PWM">
+<div class="ptools"><span class="dim">Each slice as its registers set it.</span><span class="grow"></span><button class="dash" id="pwmall">Show all 12</button></div>
+<div id="lv-PWM"></div>
+</section>
+
+<section class="pane" id="t-Buses">
+<div id="lv-Buses"></div>
+</section>
 <footer id="foot"></footer>
 
 <script nonce="${n}">
 const vs = acquireVsCodeApi();
-const st = Object.assign({ tab: 'Memory', q: '', sel: null, word: null, open: ['Target dictionary'], win: 5, all: false, extra: [], pview: 'Traces', pin: null }, vs.getState() || {});
+const st = Object.assign({ tab: 'Memory', q: '', sel: null, word: null, open: ['Target dictionary'], win: 5, all: false, extra: [], pview: 'Traces', pin: null, adcOn: [0, 1, 2], awin: 5, pwmAll: false }, vs.getState() || {});
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hex = v => (v >>> 0).toString(16).toUpperCase().padStart(8, '0');
 const h2 = v => v.toString(16).toUpperCase().padStart(2, '0');
@@ -555,9 +649,10 @@ function inspected() {
   const has = new Set(w.rows.filter(r => r.line !== null).map(r => r.line));
   let h = '<div class="stages">';
   h += '<div class="stage st-src"><h3>1 · Source</h3>' + (src ? '<div class="src mono">' + src.map((l, i) => '<div ' + (has.has(i) ? 'data-line="' + i + '"' : 'class="dead"') + ' id="L' + i + '">' + esc(l || ' ') + '</div>').join('') + '</div>'
-    + (has.size ? '' : '<p class="dim note">No line map: file not sent.</p>')
-    : '<div class="dim note">' + (w.kind === 'builtin' ? 'primitive (kernel)' + (w.group ? ' · ' + esc(w.group) : '') : 'No source.') + '</div>') + '</div>';
+    + (has.size ? '' : w.firmware ? '<p class="dim note">Compiled into the firmware: no line map.</p>' : '<p class="dim note">No line map: file not sent.</p>')
+    : '<div class="dim note">' + (w.kind === 'builtin' ? 'primitive (kernel)' + (w.group ? ' · ' + esc(w.group) : '') : w.firmware ? 'Compiled into the firmware (library block).' : 'No source.') + '</div>') + '</div>';
   h += '<div class="stage st-where"><h3>2 · Location</h3>';
+  if (w.firmware) h += '<div class="kv"><span class="k">in</span><span>the firmware (library block)</span></div>';
   if (w.header) h += '<div class="kv"><span class="k">header</span><a class="mono" data-goto="' + parseInt(w.header, 16) + '">$' + w.header + '</a></div>';
   if (w.lo) h += '<div class="kv"><span class="k">code</span><a class="mono" data-goto="' + parseInt(w.lo, 16) + '">$' + w.lo + '</a></div>';
   if (w.size !== null) h += '<div class="kv"><span class="k">size</span><span>' + w.size + ' B</span></div>';
@@ -604,6 +699,8 @@ window.addEventListener('message', ({ data }) => {
   if (data.inspect) { W = data.inspect; HL = null; inspected(); return; }
   if ('pincfg' in data) { CFG = data.pincfg; if (!CFG) S = []; pinRows(); pboard(); return; }
   if (data.pinsamp) { const [t, i, o, e] = data.pinsamp; S.push({ t, i, o, e }); while (S.length && S[0].t < t - 62000) S.shift(); return; }
+  if (data.live) { const el = document.getElementById('lv-' + data.live.tab); if (el) el.innerHTML = data.live.html; return; }
+  if (data.pinsamps) { for (const [t, i, o, e] of data.pinsamps) S.push({ t, i, o, e }); const t = S.length ? S[S.length - 1].t : 0; let k = 0; while (k < S.length && S[k].t < t - 62000) k++; if (k) S.splice(0, k); return; }
   D = data;
   document.getElementById('conn').textContent = D.board + ' · ' + D.port + (D.halted ? ' · stopped at a breakpoint' : '');
   memory(); words(); pinRows(); foot();
@@ -616,7 +713,7 @@ function wins() {
 }
 function pinRows() {
   const el = document.getElementById('prows');
-  document.getElementById('pnote').textContent = 'Source: SIO.GPIO_IN / SIO.GPIO_OUT, polled via the console. Pins owned by a peripheral are not traced.';
+  document.getElementById('pnote').textContent = 'Source: SIO.GPIO_IN / SIO.GPIO_OUT, read ' + (CFG && CFG.via === 'probe' ? 'through the Debug Probe, while the program runs' : 'through the console, at the ok prompt') + '. Pins owned by a peripheral are not traced.';
   if (!CFG || CFG.why) { el.innerHTML = '<div class="empty dim pnote">' + (CFG ? esc(CFG.why) : D && D.connected ? 'Reading…' : 'Not connected.') + '</div>'; return; }
   const ps = CFG.pins.filter(p => st.all || p.kind !== 'none' || st.extra.includes(p.g)).sort((a, b) => KORD[a.kind] - KORD[b.kind] || a.g - b.g);
   el.innerHTML = ps.length ? ps.map(p => {
@@ -664,7 +761,7 @@ function traces() {
 function foot() {
   if (!D) return;
   const f = [D.board, D.port];
-  if (st.tab === 'Pins') f.push(paused ? 'paused' : RATE ? RATE.toFixed(0) + ' samples/s' : '');
+  if (st.tab === 'Pins') f.push(paused ? 'paused' : RATE ? RATE.toFixed(0) + ' samples/s' + (CFG && CFG.via ? ' · ' + (CFG.via === 'probe' ? 'Debug Probe' : 'console') : '') : '');
   else if (D.dict) f.push(D.dict.freeText + ' free');
   document.getElementById('foot').innerHTML = f.filter(Boolean).map(t => '<span>' + esc(t) + '</span>').join('');
 }
@@ -680,6 +777,21 @@ pnew.addEventListener('keydown', e => {
   else pnew.select();
 });
 setInterval(() => { if (st.tab === 'Pins' && !paused) traces(); }, 100);
+
+// ---- Analog, PWM, Buses: drawn by the extension (periphview.js); the choices sent to it ----
+let arun = false;
+function lvSend() {
+  document.querySelectorAll('[data-ach]').forEach(b => b.classList.toggle('on', st.adcOn.includes(Number(b.dataset.ach))));
+  document.querySelectorAll('[data-awin]').forEach(b => b.classList.toggle('on', Number(b.dataset.awin) === st.awin));
+  document.getElementById('arun').textContent = arun ? 'Stop' : 'Start';
+  document.getElementById('pwmall').textContent = st.pwmAll ? 'Show slices in use' : 'Show all 12';
+  vs.postMessage({ lv: { on: st.adcOn, win: st.awin, all: st.pwmAll, run: arun } });
+}
+document.getElementById('achs').addEventListener('click', e => { const b = e.target.closest('[data-ach]'); if (!b) return; const n = Number(b.dataset.ach); st.adcOn = st.adcOn.includes(n) ? st.adcOn.filter(x => x !== n) : [...st.adcOn, n].sort(); save(); lvSend(); });
+document.querySelectorAll('[data-awin]').forEach(b => b.addEventListener('click', () => { st.awin = Number(b.dataset.awin); save(); lvSend(); }));
+document.getElementById('arun').addEventListener('click', () => { arun = !arun; lvSend(); });
+document.getElementById('pwmall').addEventListener('click', () => { st.pwmAll = !st.pwmAll; save(); lvSend(); });
+lvSend();
 wins();
 
 // ---- Pins: the board ----

@@ -62,28 +62,40 @@ async function gdbSampler(host, port) {
 }
 
 // Word ranges on the board [{lo, hi, name}] (code addresses as run), from the
-// word list (each word's code runs to the next newer header) and the builtins.
-async function wordRanges(link) {
+// word list (each word's code runs to the next newer header), the words in the
+// firmware's library blocks (each runs to the next one's xt) and the builtins.
+async function wordRanges(link, board) {
   const bi = await B.builtinAddrs(link);
-  const w = await B.userWords(link);
+  const w = await B.userWords(link, board);
   const alias = link.codeAlias || 0;
   const out = [];
   let newer = w.here;
   for (const [h, nm] of w.heads) { out.push({ lo: u32(((h + 5 + nm.length + 3) & ~3) + alias), hi: u32(newer + alias), name: nm }); newer = h; }
   const starts = [...bi.keys()].sort((a, b) => a - b);
   starts.forEach((a, i) => out.push({ lo: a, hi: i + 1 < starts.length ? Math.min(starts[i + 1], a + 512) : a + 512, name: bi.get(a), builtin: true }));
+  out.push(...blockRanges(w.blockXt));
   return { ranges: out, alias };
 }
 
-// samples -> {words: [{name, n, builtin}], lines: Map 'file|no' -> n, total, idle}
+// The library blocks' words, run in place in flash: [{lo, hi, name, firmware}]. A
+// word's code runs to the next xt; the last one's is capped at 512 bytes, as a
+// builtin's, since the block's veneers and name table follow it.
+function blockRanges(xts) {
+  const by = [...(xts || new Map())].map(([name, a]) => [u32(a & ~1), name]).sort((a, b) => a[0] - b[0]);
+  return by.map(([a, name], i) => ({ lo: a, hi: i + 1 < by.length ? Math.min(by[i + 1][0], a + 512) : a + 512, name, firmware: true }));
+}
+
+// samples -> {words: [{name, n, builtin, firmware}], lines: Map 'file|no' -> n, total, idle}
+// A word in the firmware and one of the same name sent from source are counted apart.
 function tally(samples, ranges, lineMap, alias) {
   const words = new Map(), lines = new Map();
   let idle = 0;
   for (const pc of samples) {
     const r = ranges.find(x => x.lo <= pc && pc < x.hi);
     if (!r) { idle++; continue; }
-    const k = r.name;
-    words.set(k, { name: k, n: (words.has(k) ? words.get(k).n : 0) + 1, builtin: !!r.builtin });
+    const k = r.firmware ? `${r.name}\x00f` : r.name;
+    words.set(k, { name: r.name, n: (words.has(k) ? words.get(k).n : 0) + 1, builtin: !!r.builtin, firmware: !!r.firmware });
+    if (r.firmware) continue;                     // compiled in the firmware: no source lines sent
     const a = u32(pc - alias);
     const hit = lineMap.filter(m => m.lo <= a && a < m.hi).pop();
     if (hit) { const lk = `${hit.file}|${hit.no}`; lines.set(lk, (lines.get(lk) || 0) + 1); }
@@ -94,7 +106,7 @@ function tally(samples, ranges, lineMap, alias) {
 function reportHtml(phrase, t, kind, ms) {
   const n = nonce();
   const pct = x => (t.total ? (100 * x) / t.total : 0);
-  const rows = t.words.slice(0, 40).map(w => `<tr><td class="f"><a data-w="${esc(w.name)}">${esc(w.name)}</a>${w.builtin ? ' <span class="meta">built in</span>' : ''}</td>
+  const rows = t.words.slice(0, 40).map(w => `<tr><td class="f"><a data-w="${esc(w.name)}">${esc(w.name)}</a>${w.builtin ? ' <span class="meta">built in</span>' : w.firmware ? ' <span class="meta">in the firmware</span>' : ''}</td>
 <td class="a">${pct(w.n).toFixed(1)}%</td><td style="width:50%"><div class="bar" style="width:${pct(w.n).toFixed(1)}%"></div></td><td class="a meta">${w.n}</td></tr>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${n}';">
@@ -111,4 +123,4 @@ td.a{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.f{
 </body></html>`;
 }
 
-module.exports = { tclSampler, gdbSampler, wordRanges, tally, reportHtml, DWT_PCSR };
+module.exports = { tclSampler, gdbSampler, wordRanges, blockRanges, tally, reportHtml, DWT_PCSR };

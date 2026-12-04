@@ -1,0 +1,44 @@
+{
+ "cells": [
+  {
+   "kind": "markdown",
+   "source": "# Pins\nAn LED and a 330 ohm resistor from GP15 to GND; a push button from GP20 to GND.\n\nThe GPIO driver is in the firmware: nothing needs sending first."
+  },
+  {
+   "kind": "forth",
+   "source": "15 CONSTANT LED\n20 CONSTANT BTN"
+  },
+  {
+   "kind": "markdown",
+   "source": "## An output\n`GPIO.OUT` makes the pin an output. Run the second cell several times."
+  },
+  {
+   "kind": "forth",
+   "source": "LED GPIO.OUT\nLED GPIO.HIGH"
+  },
+  {
+   "kind": "forth",
+   "source": "LED GPIO.TOGGLE"
+  },
+  {
+   "kind": "markdown",
+   "source": "## An input\n`GPIO.IN-PULLUP` makes the pin an input with its pull-up on, so it reads high until the button pulls it low. `GPIO.READ` leaves -1 for high and 0 for low. Run the cell with the button up, then held down."
+  },
+  {
+   "kind": "forth",
+   "source": "BTN GPIO.IN-PULLUP\nBTN GPIO.READ ."
+  },
+  {
+   "kind": "markdown",
+   "source": "## Together\nFor five seconds, the LED is lit while the button is held down. `MICROS` is the time in microseconds."
+  },
+  {
+   "kind": "forth",
+   "source": ": MIRROR ( -- )\n    TIMER0.INIT\n    MICROS 5000000 +\n    BEGIN\n        BTN GPIO.READ  IF  LED GPIO.LOW  ELSE  LED GPIO.HIGH  THEN\n        DUP MICROS - 0<\n    UNTIL\n    DROP\n;\nMIRROR"
+  },
+  {
+   "kind": "markdown",
+   "source": "The Overview's **Pins** tab shows every pin's level while this runs."
+  }
+ ]
+}

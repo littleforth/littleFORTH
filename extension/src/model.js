@@ -210,6 +210,15 @@ class Index {
     return { kind: 'unknown' };
   }
 
+  // Names in an ARM-syntax CODE block: a register's address, a peripheral's base, and
+  // whether a name is a CONSTANT (its value is read from the board when sent).
+  asmNames() {
+    return {
+      consts: n => { const c = this.classify(n); return c.kind === 'register' ? c.reg.addr : c.kind === 'periph' ? c.periph.base : null; },
+      isConstant: n => { const c = this.classify(n); return c.kind === 'word' && /CONSTANT/.test(c.def.stack); },
+    };
+  }
+
   // Completion candidates for a partly typed token: [{label, kind, detail, doc}]
   complete(prefix) {
     const u = prefix.toUpperCase();
@@ -240,6 +249,7 @@ class Index {
     for (const d of here.definers) known.add(d);
     let base = 10, skip = null;
     const ls = lines(text), asm = new Set();
+    const names = this.asmNames();
     for (const blk of A.blocks(ls)) {                  // CODE blocks in ARM syntax: the assembler checks them
       const end = blk.end < 0 ? ls.length : blk.end;
       for (let i = blk.start; i <= Math.min(end, ls.length - 1); i++) asm.add(i);   // CODE NAME, the lines, END-CODE
@@ -247,7 +257,7 @@ class Index {
       const r = A.assemble(ls.slice(blk.start + 1, end).map((t, k) => ({ text: t, no: blk.start + 1 + k })), {
         arch: D.getFar() ? 'v6m' : undefined,                 // an ARMv6-M board is connected
         far: n => (D.getFar() && D.getFar().names.includes(n.toUpperCase()) ? { callBi: 0, off: 0 } : null),
-        consts: n => { const c = this.classify(n); return c.kind === 'register' ? c.reg.addr : c.kind === 'periph' ? c.periph.base : c.kind === 'word' && /CONSTANT/.test(c.def.stack) ? 0 : null; },
+        consts: n => { const v = names.consts(n); return v !== null ? v : names.isConstant(n) ? 0 : null; },
         word: n => { const c = this.classify(n); return c.kind === 'word' || c.kind === 'builtin' || here[n.toUpperCase()] ? undefined : null; },
       });
       for (const e of r.errors) {

@@ -115,3 +115,14 @@ test('MRS and MSR with SYSm 0 as objdump prints them (found by the random test)'
   assert.strictEqual(t([0xF380, 0x8800]), 'msr CPSR_f, r0');
   assert.strictEqual(t([0xF380, 0x8801]), 'msr IAPSR, r0');
 });
+
+test('bl call_blk and its halfword are one row: the block word called (Thumb-2 with a block)', () => {
+  D.setFar({ callBi: 0x20001100, kbase: 0x10000000, scale: 2, names: [] });
+  try {
+    const pc = 0x20003000, off = 0x20001100 - pc - 4;          // bl call_blk, then (0x10007000 - 0x10000000) / 2
+    const s = (off >> 24) & 1, j1 = (~(off >> 23) & 1) ^ s, j2 = (~(off >> 22) & 1) ^ s;
+    const hs = [0xF000 | s << 10 | ((off >> 12) & 0x3FF), 0xD000 | j1 << 13 | j2 << 11 | ((off >> 1) & 0x7FF), 0x3800, 0xBD00];
+    const r = D.disassemble(Buffer.from(hs.flatMap(x => [x & 255, x >> 8])), pc);
+    assert.deepStrictEqual(r.map(x => [x.size, x.text]), [[6, 'bl 0x10007000 @ call_blk'], [2, 'pop {pc}']]);
+  } finally { D.setFar(null); }
+});

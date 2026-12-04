@@ -34,7 +34,7 @@ include $(sort $(wildcard board/*.mk))
 all: build/host $(BUILDS)
 
 # the host build: the token code generator (reference and tests)
-SRC_host := src/cg_token.c board/host.c
+SRC_host := src/cg_token.c board/host.c src/rt/regfind.c
 STAMP_host := $(call stampof,$(SRC_host))
 build/host: $(KSRC) $(SRC_host) $(HDR) build/host.stamp | build
 	$(HOSTCC) $(HFLAGS) -DSTAMP=$(STAMP_host)u -o $@ $(filter %.c,$^)
@@ -44,12 +44,23 @@ build/%.elf: $(KSRC) $$(SRC_$$*) build/%-bioff.ld $(HDR) build/%.stamp | build
 	$(ARM)gcc $(TFLAGS) $(FLAGS_$*) -DSTAMP=$(STAMP_$*)u -DKBASE=$(KBASE_$*) -T board/$*.ld -Lbuild -Wl,--gc-sections -Wl,-Map,build/$*.map -o $@ $(filter %.c,$^) $(LIBS_$*)
 
 # each builtin's address as an offset from KBASE, where the board's kernel code is linked
-build/%-bioff.ld: board/bioff.ld.in src/wordlist.h | build
+build/%-bioff.ld: board/bioff.ld.in src/wordlist.h board/%.mk | build
 	$(ARM)cpp -P -Isrc -DKBASE=$(KBASE_$*) $(BIOFF_$*) $< -o $@
 
 # A12: a register table per chip, from its register files (lib/<chip>/registers)
 build/%.tbl: tools/regtable.py $$(wildcard lib/$$*/registers/*.fth) | build
 	python3 -I tools/regtable.py lib/$*/registers $@
+
+# The RP2350's table is RTB4: it carries its lookup routine (src/rt/regfind.c),
+# compiled for ARMv6-M so that every Cortex-M board that loads the table runs
+# it, and linked at 0: it uses only PC-relative addresses.
+build/regfind.elf: src/rt/regfind.c | build
+	$(ARM)gcc -mcpu=cortex-m0 -mthumb -Os -std=gnu11 -ffreestanding -fno-builtin -nostdlib -Wall -Wextra -Wl,-Ttext=0 -Wl,--emit-relocs -Wl,-e,regfind -o $@ $<
+build/rp2350.tbl: tools/regtable.py build/regfind.elf $(wildcard lib/rp2350/registers/*.fth) | build
+	python3 -I tools/regtable.py lib/rp2350/registers $@ build/regfind.elf
+# the same registers in RTB3, for the QEMU M3 and M0 test boards, whose kernels read RTB3
+build/rp2350-rtb3.tbl: tools/regtable.py $(wildcard lib/rp2350/registers/*.fth) | build
+	python3 -I tools/regtable.py lib/rp2350/registers $@
 
 build/%.bin: build/%.elf
 	$(ARM)objcopy -O binary $< $@

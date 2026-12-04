@@ -1,5 +1,5 @@
 # QEMU's MPS2 AN386 (Cortex-M4): the Thumb-2 test board
-gate kq "build mps2"        make -s build/mps2.bin
+gate kq "build mps2"        make -s build/mps2.bin build/rp2350-rtb3.tbl
 gate kq "T1/T7 mps2"        sh tools/sizegate.sh build/mps2.elf build/mps2.bin
 gate kq "inline mps2"       sh tools/inlinecheck.sh build/mps2.elf
 gate kq "regression qemu"   python3 -I tools/run_forth.py qemu test/tester.fr test/regress.fth
@@ -8,6 +8,7 @@ gate kq "checks qemu"       python3 -I tools/expect.py qemu test/checks.fth
 gate k  "save qemu"         python3 -I tools/expect.py qemu test/save.fth
 gate k  "irq qemu"          python3 -I tools/expect.py qemu test/irq.fth
 gate k  "lib qemu"          python3 -I tools/expect.py qemu test/lib.fth
+gate k  "words qemu"        python3 -I tools/expect.py qemu test/words.fth
 gate kq "T3 core qemu"      python3 -I tools/run_forth.py qemu test/tester.fr test/core.fr
 gate k  "fault qemu"        python3 -I tools/expect.py qemu test/fault.fth
 gate k  "fault status qemu" python3 -I tools/expect.py qemu test/fault-cfsr.fth

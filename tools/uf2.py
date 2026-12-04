@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """uf2.py IMAGE.bin OUT.uf2 [FILE@ADDR ...] - Pico 2 drag-and-drop file from a
 flash image, plus any further files at their own flash addresses (A12: the
-register table at 0x10380000), so one copy programs them all.
+register table at 0x10003000), so one copy programs them all.
 
 The image is placed at 0x10000000, 256 bytes per 512-byte UF2 block, family
 RP2350_ARM_S (0xE48BFF59). The first block is picotool's RP2350-E10

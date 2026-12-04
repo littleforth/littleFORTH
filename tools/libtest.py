@@ -22,7 +22,7 @@ def main():
                 regs.add(n if n == inst or n.startswith(inst + ".") else inst + "." + n)
     lines, seen, clash = [], set(), []
     for f in sorted(glob.glob(os.path.join(libdir, "*.fth"))):
-        if os.path.basename(f) == "flash.fth":      # SAVE: the Pico 2's calls its boot ROM as it loads; tested on QEMU (save-forth)
+        if os.path.basename(f) in ("flash.fth", "save.fth"):   # SAVE: the Pico 2's calls its boot ROM as it loads, and checks the firmware's addresses; tested on QEMU (save-forth, boot-loader)
             continue
         for l in expand(f, roots=[ROOT], _seen=seen):
             lines.append(l.text)

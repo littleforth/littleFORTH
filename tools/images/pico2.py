@@ -1,4 +1,4 @@
-"""build/pico2.uf2: pico2.bin at 0x10000000 and rp2350.tbl at 0x10380000, every
+"""build/pico2.uf2: pico2.bin at 0x10000000 and rp2350.tbl at 0x10003000, every
 RP2350 block numbered 0..n-1 of n, the E10 block first."""
 import struct
 def check(h, bad):
@@ -12,5 +12,5 @@ def check(h, bad):
     if [n for n, _ in nos] != list(range(len(nos))) or any(c != len(nos) for _, c in nos):
         bad.append("pico2.uf2: block numbering")
     if not h.same(mem, 0x10000000, h.rd("pico2.bin")): bad.append("pico2.uf2: firmware differs")
-    if not h.same(mem, 0x10380000, h.rd("rp2350.tbl")): bad.append("pico2.uf2: table differs")
+    if not h.same(mem, 0x10003000, h.rd("rp2350.tbl")): bad.append("pico2.uf2: table differs")
     return f"pico2.uf2 ({len(nos)} blocks)"

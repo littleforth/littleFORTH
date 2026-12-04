@@ -102,3 +102,17 @@ test('blocks: ARM syntax found, postfix (lib/thumb2/asm.fth) left alone; the For
   assert.deepStrictEqual(A.forthLines('3+', [0x1CF6, 0x4770, 0xBF00]), [': 3+ [ -2 ALLOT', '$47701CF6 ,', '$BF00 HERE H! 2 ALLOT', '] ; -2 ALLOT']);
   assert.ok(A.isMnemonic('adds') && A.isMnemonic('bne.w') && A.isMnemonic('ldmia') && !A.isMnemonic('adds,') && !A.isMnemonic('tos'));
 });
+
+test('Thumb-2 with a block in flash: bl to a block word is bl call_blk, then (xt less BLK_BASE) / 2; the full instruction set', () => {
+  const T2 = require('../src/thumb2asm');
+  const base = 0x20003100, callBlk = 0x20001100;
+  const r = T2.assemble('push {lr}\nbl SQ\nit eq\nmoveq r0, #1\npop {pc}'.split('\n').map((text, i) => ({ no: i + 1, text })),
+    { base, far: n => (n === 'SQ' ? { callBi: callBlk, off: (0x10007abc - 0x10000000) / 2 } : null) });
+  assert.deepStrictEqual(r.errors, []);
+  const d = callBlk - (base + 2 + 4), s = (d >>> 24) & 1, j1 = (~(d >>> 23) & 1) ^ s, j2 = (~(d >>> 22) & 1) ^ s;
+  assert.deepStrictEqual(r.code.slice(1, 4), [0xF000 | (s << 10) | ((d >> 12) & 0x3FF), 0xD000 | (j1 << 13) | (j2 << 11) | ((d >> 1) & 0x7FF), 0x3D5E]);
+  const D = require('../src/thumbdis');
+  const b = Buffer.alloc(2 * r.code.length); r.code.forEach((h, i) => b.writeUInt16LE(h, 2 * i));
+  D.setFar({ callBi: callBlk, kbase: 0x10000000, scale: 2, names: [] });
+  try { assert.strictEqual(D.disassemble(b, base)[1].text, 'bl 0x10007abc @ call_blk'); } finally { D.setFar(null); }
+});

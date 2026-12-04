@@ -79,8 +79,8 @@ test('completion after INSTANCE. offers its words and registers', () => {
 
 test('the libraries and examples check clean', () => {
   const ix = pico();
-  for (const f of [path.join(ROOT, 'lib', 'thumb2', 'call.fth'), path.join(ROOT, 'lib', 'save.fth'), ...forthFiles(LIB), path.join(ROOT, 'examples', 'rp2350', 'blink.fth'), path.join(ROOT, 'examples', 'rp2350', 'timer-irq.fth'),
-    path.join(ROOT, 'lib', 'thumb2', 'asm.fth'), path.join(ROOT, 'examples', 'rp2350', 'asm-blink.fth')]) {
+  for (const f of [path.join(ROOT, 'lib', 'thumb2', 'call.fth'), ...forthFiles(LIB), path.join(ROOT, 'lib', 'thumb2', 'asm.fth'),
+    ...fs.readdirSync(path.join(ROOT, 'examples', 'rp2350')).filter(f => /^\d\d-.*\.fth$/.test(f) && !f.startsWith('14-')).map(f => path.join(ROOT, 'examples', 'rp2350', f))]) {
     ix.setFile(f, fs.readFileSync(f, 'latin1'));
     assert.deepStrictEqual(ix.check(fs.readFileSync(f, 'latin1')), [], f);
   }
@@ -113,4 +113,14 @@ test('defining words made in Forth (CODE, reg:): what they define is known, in o
   const d = m.definitions(': K: ( "name" -- ) CREATE , ;\n5 K: FIVE\n', 'x');
   assert.deepStrictEqual([...d.definers], ['K:']);
   assert.strictEqual(d.FIVE.stack, 'K:');
+});
+
+test('asmNames: register names and constants for a CODE block sent from any folder (no project files)', () => {
+  const ix = new m.Index(B, RP);
+  ix.setFile('/x/ex.fth', '28 CONSTANT LED\n');
+  const n = ix.asmNames();
+  assert.strictEqual(n.consts('SIO.GPIO_OUT_XOR'), 0xD0000028);
+  assert.strictEqual(n.consts('LED'), null);
+  assert.strictEqual(n.isConstant('LED'), true);
+  assert.strictEqual(n.isConstant('NOPE'), false);
 });

@@ -4,53 +4,66 @@
 
 [![check](https://github.com/littleforth/littleFORTH/actions/workflows/check.yml/badge.svg)](https://github.com/littleforth/littleFORTH/actions/workflows/check.yml)
 
-A small, native Forth for microcontrollers, with a VS Code extension for live,
-interactive development and debugging.
+littleFORTH is a small Forth for microcontrollers that compiles to native
+code, with a VS Code extension for interactive development and debugging.
 
-Made for learning and experimenting: see the stack after every line, the machine code each word compiles to, and every register by its datasheet name. A way into Forth, ARM assembly and how a microcontroller really works.
-
-**Beta:** RP2350, on the Raspberry Pi Pico 2 and Pico 2 W.
+**Beta:** the RP2350, on the Raspberry Pi Pico 2 and Pico 2 W.
 
 ![littleFORTH in VS Code: blink.fth sent to a Pico 2, the LED switched on from the console, SIO.GPIO_OUT on the scope](docs/logo/screenshot.png)
 
 ## Features
 
-- **A Forth kernel** in under 8 KB of flash.
-- **ANS / Forth 2012 CORE compliant:** see [Forth 2012 CORE tests](https://forth-standard.org/standard/testsuite) and John Hayes' 1995 suite for ANS Forth in [test/core.fr](test/core.fr).
-- **Native-code compiler:** transforms word definitions to machine code on the chip.
-- **Subroutine threading (STC) with inlining:** each word in a definition is compiled as a call (BL), but small primitives like `DUP` and `+` are copied in directly.
-- **Dictionary:** new word definitions are held in a 64 KB dictionary in RAM. `SAVE` stores it in flash.
-- **Assembler module:** write **CODE definitions** in native assembly blocks (between `CODE` and `END-CODE`).
-- **Register names included:** generated from the chip's SVD file, so every register is there by its datasheet name (`UART0.UARTDR`, `IO_BANK0`), with nothing to load and no dictionary space used.
-- **Interrupts in Forth:** `' TICK 0 IRQ!` and the handler runs, while the
-  console stays free. A fault in your code prints an error and returns to the
-  prompt.
-- **Drivers in Forth:** for GPIO, timers, ADC, PWM, UART, SPI, I2C, the
-  watchdog and more.
-- **A VS Code extension:** a debugger over SWD (breakpoints on words,
-  stepping word by word with the stack beside each word, registers in the
-  Variables view), a PC-sampling profiler, the target's stack after every
-  line, stack effects computed from stack comments while editing, live values
-  beside the source, hot reload, an Overview of words, memory and pins,
-  Thumb-2 disassembly of any word, a memory view, a scope, notebooks.
+- **A Forth kernel** in less than 8 KB of flash.
+- **Forth 2012 CORE compliance.** The kernel passes the
+  [Forth 2012 CORE tests](https://forth-standard.org/standard/testsuite), John
+  Hayes' 1995 suite for ANS Forth, in [test/core.fr](test/core.fr).
+- **A native-code compiler.** Definitions are compiled to machine code on the
+  chip as they are entered.
+- **Subroutine threading with inlining.** Each word in a definition is
+  compiled as a call (`BL`), but small primitives such as `DUP` and `+` are
+  copied into the definition instead.
+- **A dictionary of 48,848 bytes in RAM** holds new definitions. `SAVE`
+  stores it in flash.
+- **An assembler.** Words can be written in Thumb-2 assembly language, between
+  `CODE` and `END-CODE`, in Forth's postfix form or, when sent from VS Code,
+  in ARM's own syntax.
+- **Register names.** Every register is known by its datasheet name
+  (`UART0.UARTDR`, `IO_BANK0`). The names are generated from the chip's SVD
+  file and held in a table in flash, so nothing has to be loaded and no
+  dictionary space is used.
+- **Interrupts in Forth.** `' TICK 0 IRQ!` makes the word `TICK` the handler
+  for interrupt 0, and the console remains free while it runs. A fault in
+  user code prints an error and returns to the prompt.
+- **Drivers in Forth** for GPIO, timers, the ADC, PWM, UART, SPI, I2C, the
+  watchdog and other peripherals. The drivers and the assembler are compiled
+  into the firmware, so their words are present at every boot and take no
+  dictionary space.
+- **A VS Code extension**, which provides:
+  - a debugger over SWD, with breakpoints on words, stepping word by word
+    with the stack shown beside each word, and the registers in the
+    Variables view;
+  - a profiler that samples the program counter;
+  - the target's stack after every line, and stack effects worked out from
+    stack comments as the source is edited;
+  - live values beside the source, and hot reload;
+  - an Overview of the words, the memory, the pins, the ADC, the PWM slices
+    and the UART, I2C and SPI blocks, a Thumb-2 disassembly
+    of any word, a memory view, a scope, and notebooks.
 
-## Quick start guide
+## Quick start
 
-**You will need:**
-- **VS Code**
-- a **Raspberry Pi Pico 2** or **Pico 2 W**
-- a **Raspberry Pi Debug Probe**
+The following are needed: **VS Code**, a **Raspberry Pi Pico 2** or
+**Pico 2 W**, and a **Raspberry Pi Debug Probe**.
 
-**What to do:**
-1. Install **littleFORTH** from VS Code's Extensions view. Run *Forth: Use the
-   Host Build* and type Forth straight away: the kernel also runs inside
-   VS Code.
-2. With a Pico 2 or Pico 2 W and a Raspberry Pi Debug Probe: wire the probe,
-   flash from the extension, and blink an LED. [Getting started](docs/getting-started.md)
-   takes you through it.
-3. The console is on UART0 (GP0/GP1), through the probe. A USB-serial
-   adapter on GP0/GP1 gives the console only: no debugger, profiler or SWD
-   flashing.
+1. Install **littleFORTH** from the Extensions view in VS Code. The command
+   **Forth: Use the Host Build** runs the kernel inside VS Code, without a
+   board.
+2. Wire the probe to the Pico, flash the firmware from the extension, and
+   make an LED flash, as given in [Getting started](docs/getting-started.md).
+3. The console is on UART0 (GP0 and GP1), through the probe. A USB-serial
+   adapter on GP0 and GP1 can be used instead, but it gives the console
+   only: the debugger, the profiler and flashing over SWD then cannot be
+   used.
 
 ## Documentation
 
@@ -58,38 +71,54 @@ Made for learning and experimenting: see the stack after every line, the machine
 - [The extension](docs/extension.md)
 - [Words](docs/words.md)
 - [Drivers](lib/rp2350/drivers/README.md)
-- [How it works](docs/architecture.md)
+- [System architecture](docs/architecture.md)
 - [Inside the kernel](docs/kernel.md)
 - [Building from source](docs/building.md)
 - [Changes](CHANGELOG.md)
 
-## Repository layout
+## Layout of the repository
 
-| Folder | What is in it |
+| Folder | Contents |
 |---|---|
-| [src/](src) | The kernel: interpreter, compiler, code generator, words |
-| [board/](board) | One file per board: startup, clocks, console, linker script |
-| [lib/](lib) | Forth libraries: RP2350 drivers, the Thumb-2 assembler, `SAVE` |
-| [examples/](examples) | Example programs for the Pico 2 |
-| [extension/](extension) | The VS Code extension |
-| [test/](test) | Kernel tests, including the Hayes CORE suite |
-| [tools/](tools) | Build, test and code-generation scripts |
-| [docs/](docs) | Documentation |
+| [src/](src) | the kernel: the interpreter, the compiler, the code generators, the words |
+| [board/](board) | one set of files per board: startup, clocks, console, linker script |
+| [lib/](lib) | Forth libraries: the RP2350 drivers, the Thumb-2 assembler, `SAVE`, further Forth 2012 words |
+| [examples/](examples) | example programs for the Pico 2 |
+| [extension/](extension) | the VS Code extension |
+| [test/](test) | the kernel's tests, including the Hayes CORE suite |
+| [tools/](tools) | scripts for building, testing and generating code |
+| [docs/](docs) | the documentation |
 
-**Where it starts:** on the Pico 2, `kmain()` in
-[board/pico2.c](board/pico2.c) sets up the chip, then calls `kernel_init()`
-and `quit()`, the outer interpreter, in [src/interp.c](src/interp.c). The
-host build's `main()` is in [board/host.c](board/host.c).
+The program starts, on the Pico 2, in `kmain()` in
+[board/pico2.c](board/pico2.c), which sets up the chip and then calls
+`kernel_init()` and `quit()`, the outer interpreter, in
+[src/interp.c](src/interp.c). The host build's `main()` is in
+[board/host.c](board/host.c).
+
+## Further resources
+
+- Brad Rodriguez,
+  [Moving Forth](https://www.bradrodriguez.com/papers/index.html): a series
+  on writing Forth kernels.
+- [Silicon Valley Forth Interest Group (SVFIG)](https://www.forth.org/svfig/),
+  and its [YouTube channel](https://www.youtube.com/c/SiliconValleyForthInterestGroup).
+- [Forth2020](https://www.forth2020.org/), and its
+  [YouTube channel](https://www.youtube.com/c/Forth2020) of the group's
+  monthly meetings.
+- Hans Bezemer, [YouTube channel](https://www.youtube.com/@HansBezemer), and
+  [4tH](https://sourceforge.net/projects/forth-4th/), his Forth compiler.
+
+Thanks are due to Brad Rodriguez for the Moving Forth series.
 
 ## Help and ideas
 
-Bug reports, questions and ideas are welcome in
+Bug reports, questions and ideas go in
 [Issues](https://github.com/littleforth/littleFORTH/issues).
 
-littleFORTH is free and made in spare time. If it is useful to you,
-[buying me a coffee](https://ko-fi.com/littleforth) keeps it going.
+littleFORTH is free. Donations are received through
+[Ko-fi](https://ko-fi.com/littleforth).
 
 ## Licence
 
-MIT (see [LICENSE](LICENSE)). Third-party files and their licences are listed
-in [NOTICE](NOTICE).
+littleFORTH is released under the MIT licence ([LICENSE](LICENSE)). The
+third-party files and their licences are listed in [NOTICE](NOTICE).

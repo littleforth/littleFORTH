@@ -76,7 +76,7 @@ async function inspect(name, env) {
   if (!link) { out.why = 'not connected'; return out; }
   if (!link.interpreting) { out.why = 'compiling: end the definition (;)'; return out; }
   const builtins = await B.builtinAddrs(link);
-  const w = await B.userWords(link);
+  const w = await B.userWords(link, env.board);
   if (link.native === undefined) {        // the word list's temporary word, still in memory: Thumb-2 starts push {lr}
     const fh = (w.here + 3) & ~3;
     link.native = (await B.readMem(link, (fh + 5 + '(FIDE-W)'.length + 3) & ~3, 2)).readUInt16LE(0) === 0xB500;
@@ -85,6 +85,9 @@ async function inspect(name, env) {
   const alias = link.codeAlias || 0;
   const un = out.name.toUpperCase();
   const names = new Map(builtins);
+  // the words in the firmware's library blocks, run in place in flash: by code address
+  const fw = [...(w.blockXt || new Map())].map(([nm, a]) => [u32(a & ~1), nm]).sort((a, b) => a[0] - b[0]);
+  for (const [a, nm] of fw) names.set(a, nm);
   // your words, newest first: each one's code runs to the next newer header (or HERE)
   const mine = [];
   let newer = w.here;
@@ -100,12 +103,20 @@ async function inspect(name, env) {
     out.dump = { addr: m.h, bytes: mem, head: 5 + m.name.length };
     code = mem.subarray(lo - alias - m.h);
   } else {
-    const at = [...builtins].find(([, nm]) => nm.toUpperCase() === un);
+    const fi = fw.findIndex(([, nm]) => nm.toUpperCase() === un);
+    const at = fi >= 0 ? fw[fi] : [...builtins].find(([, nm]) => nm.toUpperCase() === un);
     if (!at) { out.why = c.kind === 'word' ? 'not in the target dictionary (file not sent)' : 'not in the target dictionary'; return out; }
-    out.onBoard = true; out.kind = 'builtin';
+    out.onBoard = true; out.kind = fi >= 0 ? (c.kind === 'word' ? 'word' : 'firmware') : 'builtin';
     lo = at[0];
-    const later = [...builtins.keys()].filter(a => a > lo);
-    hi = Math.min(later.length ? Math.min(...later) : lo + BUILTIN_MAX, lo + BUILTIN_MAX);
+    let hi0;
+    if (fi >= 0) {                            // in the firmware: its code runs to the next block word's
+      out.firmware = true;
+      hi0 = fi + 1 < fw.length ? Math.min(fw[fi + 1][0], lo + CODE_MAX) : lo + CODE_MAX;
+    } else {
+      const later = [...builtins.keys()].filter(a => a > lo);
+      hi0 = Math.min(later.length ? Math.min(...later) : lo + BUILTIN_MAX, lo + BUILTIN_MAX);
+    }
+    hi = hi0;
     code = await B.readMem(link, lo, hi - lo);
     if (!token) {
       const r = decode(code, lo);

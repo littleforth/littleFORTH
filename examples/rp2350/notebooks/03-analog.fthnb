@@ -1,0 +1,36 @@
+{
+ "cells": [
+  {
+   "kind": "markdown",
+   "source": "# Analogue input\nA 10k potentiometer: its ends to 3V3 and GND, its wiper to GP26 (ADC input 0).\n\n`ADC.INIT` starts the ADC's clock and the ADC. `ADC.PIN` makes a pin an analogue input."
+  },
+  {
+   "kind": "forth",
+   "source": "TIMER0.INIT  ADC.INIT\n26 ADC.PIN"
+  },
+  {
+   "kind": "markdown",
+   "source": "## A reading\n`ADC.READ` ( input -- raw ) gives 0 to 4095 for 0 to 3.3 V. `ADC.MV` converts a reading to millivolts. Turn the knob and run the cell again."
+  },
+  {
+   "kind": "forth",
+   "source": "0 ADC.READ DUP .  ADC.MV ."
+  },
+  {
+   "kind": "markdown",
+   "source": "## The temperature sensor\nInput 4 is a sensor inside the chip. `ADC.TEMP` gives degrees Celsius."
+  },
+  {
+   "kind": "forth",
+   "source": "ADC.TEMP ."
+  },
+  {
+   "kind": "markdown",
+   "source": "## Ten readings\nOne a second. The Overview's **Analog** tab plots the inputs while the program runs."
+  },
+  {
+   "kind": "forth",
+   "source": ": READINGS ( -- )\n    10 0 DO\n        CR  0 ADC.READ ADC.MV .  .\" mV\"\n        1000 MS\n    LOOP\n;\nREADINGS"
+  }
+ ]
+}

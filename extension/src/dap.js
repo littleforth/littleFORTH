@@ -78,7 +78,7 @@ class ForthDebugAdapter {
     const [host, port] = (args.gdb || 'localhost:3333').split(':');
     this.server = await this.env.startServer(host, Number(port), args);
     try {
-      this.d = await Debugger.attach(host, Number(port), link);
+      this.d = await Debugger.attach(host, Number(port), link, this.env.board ? this.env.board() : undefined);
     } catch (e) {
       if (this.server) { this.server.kill(); this.server = null; }
       require('./gdb').trace(`attach failed: ${e.message}`);
@@ -326,7 +326,16 @@ class ForthDebugAdapter {
 
   async step(instruction, over) {
     const g = this.d.g;
-    const one = async () => (over ? g.stepOver(30000) : g.step());
+    // Step Into a call to code with no source (a word in the firmware, a builtin):
+    // over it, as Step Over, rather than stop in machine code with no line
+    const one = async () => {
+      if (over) return g.stepOver(30000);
+      if (!instruction) {
+        const bl = await g.blAt(u32((await g.reg('pc')) & ~1));
+        if (bl && !(await this.lineOf(bl[2]))) return g.stepOver(30000);
+      }
+      return g.step();
+    };
     this.stepping = 'step';
     this.internal = true;
     let start, moved = false;

@@ -22,3 +22,8 @@ UART0.UARTDR HEX U. DECIMAL
 $41 HERE C!  UART0.BASE  HERE C@ .
 \ and leaves WORD's buffer alone (a program may keep WORD's result meanwhile)
 : UART.NOP ( base -- ) DROP ;  BL WORD HELLO UART0.NOP COUNT TYPE
+\ pattern records (RTB4): an array of registers stored once; an index outside
+\ its range, or with a leading 0, is no register
+HEX IO_BANK0.GPIO5_CTRL U. io_bank0.gpio47_ctrl U. DMA.CH15_AL3_CTRL U. DECIMAL
+IO_BANK0.GPIO48_CTRL
+IO_BANK0.GPIO05_CTRL

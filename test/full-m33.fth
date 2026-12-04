@@ -1,5 +1,5 @@
 \ full-m33.fth - full.fth on the M33 test board, whose kernel has no EMPTY
-\ (it is Forth there, lib/save.fth). EMPTY here only resets the dictionary to
+\ (it is Forth there, lib/rp2350/drivers/save.fth). EMPTY here only resets the dictionary to
 \ the mark after its own definition, which is what full.fth needs of it.
 \ INCLUDE ../build/an505-kernel.fth
 CREATE MARK 0 , 0 ,

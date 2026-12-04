@@ -16,6 +16,13 @@ void board_reboot(void) __attribute__((noreturn));
 #ifndef FLASH_AREA_SIZE
 #define FLASH_AREA_SIZE 16384
 #endif
+#ifdef LOADER
+/* the boot loader has checked the image and copied it (board/loader.h) */
+void image_restore(void)
+{
+    if (bootinfo.here) { S->here = bootinfo.here; S->latest = bootinfo.latest; }
+}
+#else
 static uint32_t magic(void) { return MAGIC; }   /* forth.h */
 void image_restore(void)
 {
@@ -24,6 +31,7 @@ void image_restore(void)
     S->here = f[1]; S->latest = f[2];
     for (ucell i = 0; i < f[3]; i += 4) C32(dict_start() + i) = f[HDR / 4 + i / 4];
 }
+#endif
 void w_reboot(void) { board_reboot(); }
 
 #ifndef FORTH_SAVE

@@ -1,18 +1,26 @@
 # RP2350 drivers
 
-Words are named `TYPE.WORD`. Peripherals with several instances (UART, SPI,
-I2C, TIMER) take the instance's base last, and `INSTANCE.WORD` supplies it:
-`$41 UART1.EMIT` is `$41 UART1 UART.EMIT`. Registers come from the table in
-the firmware (`UART1.UARTDR`, `IO_BANK0`), so no register files are loaded.
-Each file names what it needs in `\ INCLUDE` lines; usage is at the top.
-Name this folder as a library in forth.json (`"libraries": ["lib/rp2350/drivers"]`) and `\ INCLUDE gpio.fth` finds the file from anywhere.
+Each file in this folder holds the driver words for one type of RP2350 peripheral.
+
+The words are named `TYPE.WORD`. For a peripheral with several instances
+(UART, SPI, I2C, TIMER), the word takes the instance's base address as its
+last argument, and the form `INSTANCE.WORD` supplies it: `$41 UART1.EMIT` is
+the same as `$41 UART1 UART.EMIT`. The register names (`UART1.UARTDR`,
+`IO_BANK0`) come from the register table in the firmware, so no register
+files need to be loaded. Each file names the files it needs in `\ INCLUDE`
+lines, and describes its use at the top.
+
+When this folder is named as a library in `forth.json`
+(`"libraries": ["lib/rp2350/drivers"]`), a line such as `\ INCLUDE gpio.fth`
+finds the file from any folder. A file that is in the firmware is not sent
+in any case (see "In the firmware", below).
 
 | File | Words |
 |---|---|
 | core.fth | `UNRESET` `HOLD-RESET` |
 | gpio.fth | `GPIO.OUT` `.IN` `.IN-PULLUP` `.IN-PULLDOWN` `.READ` `.HIGH` `.LOW` `.TOGGLE` `.OD` `.OD-LOW` `.OD-RELEASE` `.FUNC` `.DRIVE` |
 | gpio-irq.fth | `GPIO.FALL` `.RISE` `.BOTH` `.IRQ-ON` `.IRQ-OFF` `.IRQ-CLEAR` `.IRQ?` `GPIO.IRQ` |
-| timer.fth | `TIMER0.INIT` `US` `MS` `MICROS`; alarms `TIMERn.HANDLER!` `.ALARM-IN` `.ALARM-AT` `.ALARM-EVERY` `.ALARM-OFF` `.ALARM-CANCEL` `.ALARM?` `.FIRED?` `.CLEAR` |
+| timer.fth | `TIMER0.INIT` `US` `MS` `MICROS`; the alarms `TIMERn.HANDLER!` `.ALARM-IN` `.ALARM-AT` `.ALARM-EVERY` `.ALARM-OFF` `.ALARM-CANCEL` `.ALARM?` `.FIRED?` `.CLEAR` |
 | adc.fth | `ADC.INIT` `.READ` `.PIN` `.TEMP` `.MV` |
 | pwm.fth | `PWM.RESET` `.START` `.START-PC` `.DUTY` `.FREQ` `.ON` `.OFF` `.PAIR` |
 | watchdog.fth | `WATCHDOG.START` `.KICK` `.STOP` `.FORCE` `.LEFT` `.WHY` |
@@ -20,23 +28,72 @@ Name this folder as a library in forth.json (`"libraries": ["lib/rp2350/drivers"
 | trng.fth | `TRNG.INIT` `.RANDOM` `.CHOOSE` |
 | spi.fth | `SPIn.INIT` `.PINS` `.FORMAT` `.CS` `.SELECT` `.DESELECT` `.XFER` `.SEND` `.RECV` `.WRITE` `.READ` `.EXCHANGE` |
 | i2c.fth | `I2Cn.INIT` `.PINS` `.WRITE` `.READ` `.WRITE-NOSTOP` `.REG!` `.REG@` `.PROBE` `.SCAN` `.ERROR` |
-| flash.fth | `SAVE` `EMPTY` (with `../../save.fth`), `ROM` ( c1 c2 -- fn ) a boot ROM function, `CALL` ( a b c d fn -- r ) a C function (`../../thumb2/call.fth`) |
-| kernel.fth | the kernel's addresses (`DICT0` `SAVE-AREA` `SAVE-SIZE` `'HERE` `'LATEST`), made by `tools/kernel_fth.py`; do not edit |
-| uart.fth | `UART1.INIT` `.PINS` `.FORMAT` `.EMIT` `.TYPE` `.FLUSH` `.KEY?` `.KEY` `.KEY-WAIT` `.BUFFER` `.UNBUFFER` |
+| flash.fth | `SAVE`, `EMPTY` and `TURNKEY` (with `save.fth`); `REBOOT-SAFE`; `ROM` ( c1 c2 -- fn ), which finds a boot ROM function; `CALL` ( a b c d fn -- r ), which calls a C function (`../../thumb2/call.fth`) |
+| kernel.fth | the kernel's addresses (`DICT0` `SAVE-HDR` `SAVE-DATA` `SAVE-SIZE` `'BOOTINFO` `'HERE` `'LATEST`), made by `tools/kernel_fth.py`; not to be edited |
+| save.fth | `SAVE` in image format 2, which the boot loader checks; `EMPTY`, `TURNKEY` and `CRC32` ( a n -- x ); included by `flash.fth` |
+| uart.fth | `UART1.INIT` `.PINS` `.DRAIN` `.FORMAT` `.EMIT` `.TYPE` `.FLUSH` `.KEY?` `.KEY` `.KEY-WAIT` `.BUFFER` `.UNBUFFER` |
 
-Every instance also has `.RESET` and, for UART, SPI and I2C, `.IRQ` (its IRQ
-number); a timer alarm's IRQ is `alarm TIMERn.IRQ`.
-All the files take about 19 KB of dictionary. Every register write is checked
-on the host against a simulated memory (`make check`, gate E4), and the
-procedures against the RP2350 datasheet (RP-008373-DS-3, 2026-11-18). Run on
-the Pico 2: GPIO, GPIO and timer interrupts, ADC, TRNG, PWM. Not yet: UART,
-I2C, SPI, the watchdog, POWMAN, SAVE. The two I2Cs keep separate state, so a
+Every instance also has `.RESET`, and the UART, SPI and I2C instances have
+`.IRQ`, which gives the instance's interrupt number. The interrupt number of
+a timer alarm is given by `alarm TIMERn.IRQ`.
+
+## In the firmware
+
+The Pico 2 firmware carries these files already compiled, as the drivers
+block in flash at 0x1001_9000 (`lib/rp2350/drivers.list`): core, gpio,
+timer, adc, gpio-irq, i2c, pwm, spi, trng, uart and watchdog. Their words
+are present at every boot and take no dictionary space; their variables and
+tables take 268 bytes of RAM below the dictionary, and start with the values
+the files give them. Three files are not in the block and are sent as
+before: `flash.fth` (with `kernel.fth`, `save.fth` and `../../thumb2/call.fth`),
+which turns the flash off while it writes, and `powman.fth`, which is
+experimental. A file sent from source defines its words again in the
+dictionary, and the dictionary's words are found before the block's: a
+driver is changed this way without new firmware. An `\ INCLUDE` of a file in
+the block is not sent by the extension, so an example that includes
+`gpio.fth` uses the block's words.
+
+### Changing a driver
+
+A driver in the block is changed by editing its file and sending it with
+Send File. The file itself is sent, although it is in the block; the files
+it names in `\ INCLUDE` lines that are in the block are not. Its words are
+compiled into the dictionary, and from then on are found before the block's
+words of the same names. `SAVE` keeps them: after a reset the changed words
+are present again, without the file being sent. For example, with `gpio.fth`
+changed and sent, then `flash.fth` sent:
+
+```
+SAVE REBOOT
+```
+
+The board restarts, restores the saved image, and `GPIO.TOGGLE` is the
+changed word.
+
+Three points are to be noted:
+
+1. Words already compiled keep calling the words they were compiled with.
+   The words of the block's other files, such as those of `adc.fth`, which
+   call the words of `gpio.fth`, still call the block's copies. Such a file
+   is sent as well if its words are to use the changed ones.
+2. The changed file takes dictionary space, as any file sent does. `HERE .`
+   typed before and after the file is sent shows how much.
+3. Firmware whose blocks differ from those a saved image was made with does
+   not restore it, since the image's words call the blocks' words at fixed
+   addresses. The board then reports `saved image is for another build`, and
+   the files are sent again.
+
+Loaded from source, all the files together take about 19 KB of dictionary. Every register write
+is checked on the PC against a simulated memory (`make check`, gate E4), and
+the procedures are checked against the RP2350 datasheet (RP-008373-DS-3,
+2026-11-18). The two I2C instances keep separate state, so an interrupt
 handler may use one while the other is busy.
 
-From the datasheet:
-- clk_adc must be 48 MHz (12.4.3): `ADC.INIT` starts PLL_USB for it.
-- On A2 chips (RP2350-E9) a pulled-down input with its input buffer on can
-  stick near 2.2 V: `GPIO.IN-PULLDOWN` leaves the buffer off and `GPIO.READ`
-  turns it on only to read. A pull-up, or an external pull-down of 8.2 kΩ or
-  less, is unaffected.
-- UART rates below about 143 baud can't be set from the 150 MHz clock.
+Points to note from the datasheet:
+
+1. clk_adc must run at 48 MHz (section 12.4.3), so `ADC.INIT` starts PLL_USB
+   to provide it.
+2. On A2 chips (erratum RP2350-E9), an input with the pull-down enabled and
+   its input buffer on can stick near 2.2 V. `GPIO.IN-PULLDOWN` therefore
+   leaves the buffer off, and `GPIO.READ` turns it on only for the read. A
+   pull-up, or an external pull-down of 8.2 kΩ or less, is not affected.

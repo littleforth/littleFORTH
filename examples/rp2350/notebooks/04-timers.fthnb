@@ -1,0 +1,40 @@
+{
+ "cells": [
+  {
+   "kind": "markdown",
+   "source": "# Timers and interrupts\nAn LED and a 330 ohm resistor from GP15 to GND.\n\n`TIMER0.INIT` starts TIMER0, which counts microseconds. `MS` and `US` wait on it."
+  },
+  {
+   "kind": "forth",
+   "source": "15 CONSTANT LED\nTIMER0.INIT  LED GPIO.OUT"
+  },
+  {
+   "kind": "forth",
+   "source": "LED GPIO.HIGH  500 MS  LED GPIO.LOW"
+  },
+  {
+   "kind": "markdown",
+   "source": "## An alarm that calls a word\nA handler is an ordinary word. `TIMER0.HANDLER!` ( xt alarm -- ) attaches it to an alarm; `TIMER0.ALARM-EVERY` ( us alarm -- ) fires the alarm repeatedly. The console stays free meanwhile."
+  },
+  {
+   "kind": "forth",
+   "source": "VARIABLE HITS  0 HITS !\n: TICK ( -- )  1 HITS +!  LED GPIO.TOGGLE ;\n' TICK 0 TIMER0.HANDLER!\n250000 0 TIMER0.ALARM-EVERY"
+  },
+  {
+   "kind": "markdown",
+   "source": "The LED now flashes on its own. Run this cell a few times: the count goes up."
+  },
+  {
+   "kind": "forth",
+   "source": "HITS @ ."
+  },
+  {
+   "kind": "markdown",
+   "source": "## Stop\n`TIMER0.ALARM-OFF` stops the alarm and removes the handler."
+  },
+  {
+   "kind": "forth",
+   "source": "0 TIMER0.ALARM-OFF  LED GPIO.LOW"
+  }
+ ]
+}

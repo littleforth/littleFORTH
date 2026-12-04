@@ -5,6 +5,6 @@
 \ INSTANCE.WORD supplies it: UART1.EMIT is UART1 UART.EMIT.
 
 : UNRESET ( mask -- )            \ release from reset and wait until ready
-   DUP RESETS.RESET $3000 + !
-   BEGIN DUP RESETS.RESET_DONE @ AND OVER = UNTIL DROP ;
+    DUP RESETS.RESET $3000 + !
+    BEGIN DUP RESETS.RESET_DONE @ AND OVER = UNTIL DROP ;
 : HOLD-RESET ( mask -- )  RESETS.RESET $2000 + ! ;

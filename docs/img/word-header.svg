@@ -1,0 +1,93 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="462" viewBox="0 0 880 462">
+<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#1f2328}.h{font-size:16px;font-weight:600}.b{font-size:13px;font-weight:600}.m{font-family:ui-monospace,Consolas,monospace;font-size:13px;font-weight:600}.c{font-family:ui-monospace,Consolas,monospace;font-size:12px}.f{font-size:13px;fill:#6e7781}.s{font-size:12px;fill:#57606a}.d{font-size:11.5px;fill:#57606a}.a{font-family:ui-monospace,Consolas,monospace;font-size:11px;fill:#57606a}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L 0 10 z" fill="#57606a"/></marker></defs>
+<rect width="880" height="462" rx="8" fill="#f6f8fa"/>
+<text x="40.0" y="26.0" class="h" text-anchor="start">A word in the dictionary: header and code, example  : BLINK</text>
+<rect x="40.0" y="60.0" width="176.0" height="40.0" rx="0" fill="#eceff3" stroke="#8a94a6"/>
+<text x="128.0" y="85.0" class="s" text-anchor="middle">→ previous header</text>
+<rect x="216.0" y="60.0" width="44.0" height="40.0" rx="0" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="238.0" y="85.0" class="m" text-anchor="middle">0x05</text>
+<rect x="260.0" y="60.0" width="44.0" height="40.0" rx="0" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="282.0" y="85.0" class="m" text-anchor="middle">B</text>
+<rect x="304.0" y="60.0" width="44.0" height="40.0" rx="0" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="326.0" y="85.0" class="m" text-anchor="middle">L</text>
+<rect x="348.0" y="60.0" width="44.0" height="40.0" rx="0" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="370.0" y="85.0" class="m" text-anchor="middle">I</text>
+<rect x="392.0" y="60.0" width="44.0" height="40.0" rx="0" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="414.0" y="85.0" class="m" text-anchor="middle">N</text>
+<rect x="436.0" y="60.0" width="44.0" height="40.0" rx="0" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="458.0" y="85.0" class="m" text-anchor="middle">K</text>
+<rect x="480.0" y="60.0" width="44.0" height="40.0" rx="0" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="502.0" y="85.0" class="m" text-anchor="middle">·</text>
+<rect x="524.0" y="60.0" width="44.0" height="40.0" rx="0" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="546.0" y="85.0" class="m" text-anchor="middle">·</text>
+<text x="43.0" y="54.0" class="a" text-anchor="start">+0</text>
+<text x="219.0" y="54.0" class="a" text-anchor="start">+4</text>
+<text x="263.0" y="54.0" class="a" text-anchor="start">+5</text>
+<text x="483.0" y="54.0" class="a" text-anchor="start">+10</text>
+<text x="571.0" y="54.0" class="a" text-anchor="start">+12</text>
+<rect x="568.0" y="60.0" width="272.0" height="40.0" rx="0" fill="#dbe6fb" stroke="#4a72c4"/>
+<text x="580.0" y="85.0" class="b" text-anchor="start">Thumb code: push {lr} … pop {pc}</text>
+<path d="M42.0 106.0 v6 H214.0 v-6" fill="none" stroke="#8a94a6"/>
+<text x="128.0" y="128.0" class="b" text-anchor="middle">link</text>
+<text x="128.0" y="144.0" class="d" text-anchor="middle">4 B</text>
+<path d="M218.0 106.0 v6 H258.0 v-6" fill="none" stroke="#8a94a6"/>
+<text x="238.0" y="128.0" class="b" text-anchor="middle">flags</text>
+<text x="238.0" y="144.0" class="d" text-anchor="middle">1 B: 0x05</text>
+<path d="M262.0 106.0 v6 H478.0 v-6" fill="none" stroke="#8a94a6"/>
+<text x="370.0" y="128.0" class="b" text-anchor="middle">name</text>
+<text x="370.0" y="144.0" class="d" text-anchor="middle">1–31 B</text>
+<path d="M482.0 106.0 v6 H566.0 v-6" fill="none" stroke="#8a94a6"/>
+<text x="524.0" y="128.0" class="b" text-anchor="middle">pad</text>
+<text x="524.0" y="144.0" class="d" text-anchor="middle">to 4 B</text>
+<path d="M570.0 106.0 v6 H838.0 v-6" fill="none" stroke="#8a94a6"/>
+<text x="704.0" y="128.0" class="b" text-anchor="middle">code</text>
+<text x="704.0" y="144.0" class="d" text-anchor="middle">starts 4-byte aligned</text>
+<text x="40.0" y="180.0" class="d" text-anchor="start">header address = LATEST (newest word) or the next word’s link.   xt = code address | 1 (Thumb bit).   Header size = 4 + (1 + name length, rounded up to 4).</text>
+<text x="40.0" y="230.0" class="h" text-anchor="start">Length and flags byte (+4)</text>
+<rect x="40.0" y="260.0" width="88.0" height="40.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="84.0" y="278.0" class="b" text-anchor="middle">IMMEDIATE</text>
+<text x="84.0" y="293.0" class="d" text-anchor="middle">0x80</text>
+<rect x="128.0" y="260.0" width="88.0" height="40.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="172.0" y="278.0" class="b" text-anchor="middle">hidden</text>
+<text x="172.0" y="293.0" class="d" text-anchor="middle">0x40</text>
+<rect x="216.0" y="260.0" width="88.0" height="40.0" rx="0" fill="#eceff3" stroke="#8a94a6"/>
+<text x="260.0" y="278.0" class="b" text-anchor="middle">0</text>
+<text x="260.0" y="293.0" class="d" text-anchor="middle">unused</text>
+<rect x="304.0" y="260.0" width="88.0" height="40.0" rx="0" fill="#fde6d2" stroke="#d27a2c"/>
+<rect x="392.0" y="260.0" width="88.0" height="40.0" rx="0" fill="#fde6d2" stroke="#d27a2c"/>
+<rect x="480.0" y="260.0" width="88.0" height="40.0" rx="0" fill="#fde6d2" stroke="#d27a2c"/>
+<rect x="568.0" y="260.0" width="88.0" height="40.0" rx="0" fill="#fde6d2" stroke="#d27a2c"/>
+<rect x="656.0" y="260.0" width="88.0" height="40.0" rx="0" fill="#fde6d2" stroke="#d27a2c"/>
+<rect x="305.0" y="261.0" width="438.0" height="38.0" fill="#fde6d2"/>
+<text x="524.0" y="278.0" class="b" text-anchor="middle">name length</text>
+<text x="524.0" y="293.0" class="d" text-anchor="middle">1–31  (BLINK: 5)</text>
+<text x="84.0" y="254.0" class="a" text-anchor="middle">bit 7</text>
+<text x="172.0" y="254.0" class="a" text-anchor="middle">bit 6</text>
+<text x="260.0" y="254.0" class="a" text-anchor="middle">bit 5</text>
+<text x="348.0" y="254.0" class="a" text-anchor="middle">bit 4</text>
+<text x="436.0" y="254.0" class="a" text-anchor="middle">bit 3</text>
+<text x="524.0" y="254.0" class="a" text-anchor="middle">bit 2</text>
+<text x="612.0" y="254.0" class="a" text-anchor="middle">bit 1</text>
+<text x="700.0" y="254.0" class="a" text-anchor="middle">bit 0</text>
+<text x="40.0" y="322.0" class="d" text-anchor="start">IMMEDIATE: runs while compiling.   hidden: set by : while the word is being defined, cleared by ;  so a word cannot find itself.</text>
+<text x="40.0" y="360.0" class="h" text-anchor="start">The chain: newest first, each link to the previous header</text>
+<rect x="40.0" y="382.0" width="118.0" height="40.0" rx="4" fill="#eceff3" stroke="#8a94a6"/>
+<text x="99.0" y="399.0" class="b" text-anchor="middle">LATEST</text>
+<text x="99.0" y="415.0" class="d" text-anchor="middle">struct sys</text>
+<rect x="194.0" y="382.0" width="118.0" height="40.0" rx="4" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="253.0" y="399.0" class="b" text-anchor="middle">BLINK</text>
+<text x="253.0" y="415.0" class="d" text-anchor="middle">newest</text>
+<path d="M158.0 402.0 L192.0 402.0" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="348.0" y="382.0" width="118.0" height="40.0" rx="4" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="407.0" y="407.0" class="b" text-anchor="middle">LED</text>
+<path d="M312.0 402.0 L346.0 402.0" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="502.0" y="382.0" width="118.0" height="40.0" rx="4" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="561.0" y="407.0" class="b" text-anchor="middle">…</text>
+<path d="M466.0 402.0 L500.0 402.0" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+<rect x="656.0" y="382.0" width="118.0" height="40.0" rx="4" fill="#dcf1e2" stroke="#3d9a5b"/>
+<text x="715.0" y="399.0" class="b" text-anchor="middle">first word</text>
+<text x="715.0" y="415.0" class="d" text-anchor="middle">link = 0</text>
+<path d="M620.0 402.0 L654.0 402.0" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="40.0" y="444.0" class="d" text-anchor="start">A link of 0 ends the chain; find then searches the builtins.</text>
+</svg>

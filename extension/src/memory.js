@@ -720,7 +720,8 @@ const SHORT = [
   [/error recovery/, 'recovery point'], [/the dictionary$/, 'dictionary'], [/^RAM: kernel variables/, 'kernel: variables'],
   [/pointer to the kernel variables/, 'kernel: varpointer'], [/the data stack$/, 'data stack'],
   [/characters dropped/, 'previous input'], [/something printed/, 'current input'], [/receive buffer/, 'UART RX buffer'],
-  [/free, then the return stack/, 'FREE'], [/call_bi/, 'call_bi'],
+  [/free, then the return stack/, 'FREE'], [/^RAM: free$/, 'FREE'], [/the return stack \(/, 'return stack'], [/call_bi/, 'call_bi'], [/call_blk/, 'call_blk'],
+  [/assembler block/, 'assembler block'], [/drivers block/, 'drivers block'],
 ];
 function shortName(name) {
   for (const [rx, s] of SHORT) if (rx.test(name)) return s;
@@ -732,7 +733,7 @@ function kindOf(name) {
   if (/^RAM: free/.test(name)) return 'free';           // "free, then the return stack": free first
   if (/stack/.test(name)) return 'stack';
   if (/kernel|boot|vector/.test(name)) return 'kern';
-  if (/register table/.test(name)) return 'tab';
+  if (/register table|assembler block|drivers block/.test(name)) return 'tab';
   if (/peripheral/.test(name)) return 'per';
   return 'other';
 }

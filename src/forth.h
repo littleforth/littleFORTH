@@ -67,6 +67,9 @@ struct sys {
     ucell hld;                     /* pictured numeric output pointer   */
     cell echo;                     /* ACCEPT echoes input when set      */
     ucell blktab;                  /* library block name table, 0: none; set at boot from the block header, the builder points it at its RAM table */
+#ifdef BLKBASE
+    cell farxt;                    /* the block builder's: given an xt out of BL reach, gives the veneer to call; 0: such a call is refused (?-21) */
+#endif
     char dot[32];                  /* TYPE.WORD, put together for INSTANCE.WORD */
     char tib[TIB_SIZE];
     char word[66];                 /* WORD: counted string              */
@@ -108,6 +111,25 @@ extern cell dstack[];
    its name table, the table's length. 0: none. */
 #ifndef BLOCKS
 #define BLOCKS 0u
+#endif
+/* BLKBASE (Thumb-2 boards with blocks in flash, out of BL reach of RAM): a
+   call from RAM to a block word is BL call_blk, then (xt - BLKBASE) / 2
+   (cg_thumb.c). The blocks form a chain from BLOCKS; each header, at the
+   block's start: MAGIC, HERE above its RAM, its name table, the table's
+   length, the next block's header (0: none), its RAM's start, the image of
+   its RAM's starting values in flash, 0. Its name table holds xt less the
+   block's start. Otherwise one block, whose name table holds xt less KBASE. */
+#ifdef BLKBASE
+#define BLK_BASE BLKBASE
+#else
+#define BLK_BASE KBASE
+#endif
+/* Boards with the boot loader (LOADER: board/loader.h) receive the saved
+   image from it: HERE and LATEST (0: none restored), the xt TURNKEY set (0:
+   none), and the build's STAMP for kernel.fth's check (lib/rp2350/drivers/save.fth). */
+#ifdef LOADER
+struct bootinfo { uint32_t here, latest, boot, stamp; };
+extern struct bootinfo bootinfo;
 #endif
 
 /* kernel services */

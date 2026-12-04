@@ -92,11 +92,6 @@ extern const uint8_t *regtable;
 #define RT ((const uint8_t *)REGTABLE)
 #endif
 #ifdef RT
-#ifdef __ARM_ARCH_6M__                         /* no unaligned loads on ARMv6-M */
-static ucell ld(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (ucell)p[3] << 24; }
-#else
-static ucell ld(const uint8_t *p) { ucell v; __builtin_memcpy(&v, p, 4); return v; }
-#endif
 /* in a list of (len, name, k bytes) ending in 0: the k bytes after name s */
 static const uint8_t *seek(const uint8_t *p, const char *s, cell n, int k)
 {
@@ -104,7 +99,36 @@ static const uint8_t *seek(const uint8_t *p, const char *s, cell n, int k)
         if (l == n && match((const char *)p + 1, s, n)) return p + 1 + l;
     return 0;
 }
-static int reg(const char *s, cell n, cell *v, ucell *xt)
+/* RTB4 (boards with -DRTB4, and the host): the lookup routine is carried in
+   the table (src/rt/regfind.c) and called through the offset in its header;
+   the host links it directly. It returns 0, 1 (*v is the address) or 2 + k:
+   INSTANCE.WORD, with the k-character name TYPE.WORD in S->dot. */
+#if defined(RTB4) || defined(HOST)
+#ifdef HOST
+int regfind(const uint8_t *t, const char *s, int n, uint32_t *v, char *w);
+#define REGFIND(t) regfind
+#else
+typedef int regfind_fn(const uint8_t *, const char *, int, uint32_t *, char *);
+#define REGFIND(t) ((regfind_fn *)((t) + *(const uint32_t *)((t) + 4)))
+#endif
+static int reg4(const char *s, cell n, cell *v, ucell *xt)
+{
+    const uint8_t *t = RT;
+    int r = REGFIND(t)(t, s, n, (uint32_t *)v, S->dot), imm;
+    if (r < 2) return r;
+    return (*xt = find(A(S->dot), r - 2, &imm)) ? 2 : 0;
+}
+#endif
+#ifndef RTB4
+#ifdef __ARM_ARCH_6M__                         /* no unaligned loads on ARMv6-M */
+static ucell ld(const uint8_t *p) { return p[0] | p[1] << 8 | p[2] << 16 | (ucell)p[3] << 24; }
+#else
+static ucell ld(const uint8_t *p) { ucell v; __builtin_memcpy(&v, p, 4); return v; }
+#endif
+#ifndef HOST
+#define reg3 reg                                     /* RTB3 only: as before RTB4 */
+#endif
+static int reg3(const char *s, cell n, cell *v, ucell *xt)
 {
     const uint8_t *t = RT, *p, *ty;
     if (!t || *(const uint32_t *)t != 0x33425452u) return 0;                /* "RTB3": erased flash ($FF) or an older table: none */
@@ -127,6 +151,21 @@ static int reg(const char *s, cell n, cell *v, ucell *xt)
     int imm;
     return (*xt = find(A(w), k, &imm)) ? 2 : 0;
 }
+#endif
+#if defined(RTB4) || defined(HOST)
+/* "RTB4" (or, on the host, "RTB3"); anything else (erased flash, $FF, or an older table): none */
+static int reg(const char *s, cell n, cell *v, ucell *xt)
+{
+    const uint8_t *t = RT;
+    if (!t) return 0;
+    if (*(const uint32_t *)t == 0x34425452u) return reg4(s, n, v, xt);
+#ifdef HOST
+    return reg3(s, n, v, xt);
+#else
+    return 0;
+#endif
+}
+#endif
 #else
 static int reg(const char *s, cell n, cell *v, ucell *xt) { (void)s; (void)n; (void)v; (void)xt; return 0; }
 #endif
@@ -142,7 +181,12 @@ ucell find(ucell a, cell n, int *imm)
     /* the library block's name table: (len, name, xt less KBASE as u16 (as
        after BL call_bi), flags (bit 0 immediate, as a builtin's)) */
     const uint8_t *b;
-    if (S->blktab && (b = seek(P(S->blktab), s, n, 3))) { f = b[2]; xt = KBASE + (b[0] | b[1] << 8); goto found; }
+#ifdef BLKBASE   /* the chain of blocks from the first header; xt less the block's start */
+    for (const ucell *m = P(S->blktab); A(m) && m[0] == MAGIC; m = P(m[4]))
+        if ((b = seek(P(m[2]), s, n, 3))) { f = b[2]; xt = A(m) + (b[0] | b[1] << 8); goto found; }
+#else
+    if (S->blktab && (b = seek(P(S->blktab), s, n, 3))) { f = b[2]; xt = BLK_BASE + (b[0] | b[1] << 8); goto found; }
+#endif
 #endif
     const char *p = bi_names;
     for (int i = 0; i < NBI; i++) {
@@ -249,6 +293,13 @@ void quit(void)
 {
     __builtin_setjmp(jb);
     cg_init();
+#ifdef LOADER
+    {   /* the TURNKEY word, once: cleared first, so a fault in it, which comes back here, does not run it again */
+        cell x = bootinfo.boot;
+        bootinfo.boot = 0;
+        if (x) execute(x);
+    }
+#endif
     for (;;) {
         S->src = A(S->tib); S->srcid = 0; S->in = 0;
         S->srclen = accept(A(S->tib), TIB_SIZE);
@@ -295,7 +346,19 @@ void kernel_init(void)
     ucell h = DICT_START;
     const ucell *b = P(BLOCKS);
     __asm__("" : "+r"(b));                                   /* one base register, not a literal per field */
+#ifdef BLKBASE   /* the chain of blocks: HERE above the last one's RAM; each block's RAM
+                    takes its starting values, unless a saved image (which holds them) was restored */
+    S->blktab = A(b);
+    for (; A(b) && b[0] == MAGIC; b = P(b[4])) {
+#ifdef LOADER
+        if (!bootinfo.here)
+#endif
+            for (ucell i = 0; i < b[1] - b[5]; i += 4) C32(b[5] + i) = C32(b[6] + i);
+        h = b[1];
+    }
+#else
     if (BLOCKS && b[0] == MAGIC) { h = b[1]; S->blktab = b[2]; }   /* a library block: start above its RAM */
+#endif
     S->here = h;
     psp = DS_TOP;
     cg_init();

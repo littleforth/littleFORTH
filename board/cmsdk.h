@@ -11,7 +11,20 @@
 #endif
 #define R(o) (*(volatile uint32_t *)(UART + (o)))
 
-void board_init(void) { R(8) = 3; }             /* CTRL: TX and RX enable */
+void con_emit(int c);
+#ifdef LOADER                                    /* the Pico 2's boot loader check (an505.c) */
+#define LOADER_TEXT
+#define LOADER_DATA
+#include "loader.h"
+#endif
+void board_init(void)
+{
+    R(8) = 3;                                    /* CTRL: TX and RX enable */
+#ifdef LOADER
+    const char *m = image_load(0);               /* after .bss is cleared, as on the Pico 2 */
+    if (m) { while (*m) con_emit(*m++); con_emit(10); }
+#endif
+}
 int board_irq(unsigned n) { (void)n; return 0; } /* every IRQ goes to Forth */
 int con_key(void)
 {

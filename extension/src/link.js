@@ -21,6 +21,7 @@
 // The kernel is not changed for any of this. The echo flag is the 11th cell of
 // the kernel's system variables, at STATE + 40 (src/forth.h, struct sys).
 'use strict';
+const path = require('path');
 const { spawn } = require('child_process');
 const { AsyncLocalStorage } = require('async_hooks');
 const net = require('net');
@@ -33,6 +34,7 @@ const PROBE_LINE = '.( ' + PROBE + ')';
 const ECHO_OFF = '[ 0 STATE #40 + !';             // [ first: ends a half-typed definition
 const ECHO_ON = '[ 1 STATE #40 + !';
 const ERROR_RE = / \?(-\d+) ?\n?$/;
+const RESTART_RE = /(?:^|\n)\u0000*littleFORTH\n/;   // the banner at a reset (FORTH_NAME)
 const LINE_MAX = 128;                              // the kernel's TIB; a longer line is refused (?-18)
 
 class LinkError extends Error {}
@@ -68,8 +70,17 @@ class SerialTransport {
   }
   write(s) { this.s.write(Buffer.from(s, 'latin1')); }
   onData(fn) { this.s.on('data', b => fn(b.toString('latin1'))); }
-  onClose(fn) { this.s.on('close', fn); this.s.on('error', fn); }
-  close() { try { this.s.close(); } catch { /* already closed */ } }
+  // An error (a line error while the board resets, for one) ends the link, and the
+  // port is closed with it: left open, it would keep the port from the reconnect
+  // until the device itself went away (2026-12-02, the Pico 2 reset with the
+  // Debug Probe: only unplugging the probe brought COM3 back).
+  onClose(fn) {
+    let done = false;
+    const once = () => { if (!done) { done = true; fn(); } };
+    this.s.on('close', once);
+    this.s.on('error', () => { this.close(); once(); });
+  }
+  close() { try { if (this.s.isOpen) this.s.close(); } catch { /* already closed */ } }
 }
 
 class ProcessTransport {               // the host build, or anything that talks on stdin/stdout
@@ -110,6 +121,41 @@ class TcpTransport {                   // QEMU with -serial tcp:HOST:PORT,server
   close() { this.s.destroy(); }
 }
 
+class RelayTransport {                 // Windows: the serial port through .NET (serial-relay.ps1)
+  static async open(port, baud) {
+    const t = new RelayTransport();
+    t.name = `${port}, ${baud}`;
+    const script = path.join(__dirname, 'serial-relay.ps1');
+    t.p = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File', script, port, String(baud)],
+      { stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
+    t.err = '';
+    await new Promise((res, rej) => {
+      const fail = m => rej(new LinkError(`${port}: ${m}`));
+      t.p.once('error', e => fail(e.message));
+      t.p.once('exit', () => fail((t.err.match(/ERROR (.*)/) || [, 'the serial relay stopped'])[1].trim()));
+      t.p.stderr.on('data', b => { t.err += b.toString(); if (/^OPEN\r?$/m.test(t.err)) res(); });
+    });
+    t.p.removeAllListeners('exit');
+    return t;
+  }
+  write(s) {
+    if (!this.p.stdin.writable) throw new LinkError('serial relay closed');
+    this.p.stdin.write(Buffer.from(s, 'latin1'));
+  }
+  onData(fn) { this.p.stdout.on('data', b => fn(b.toString('latin1'))); }
+  onClose(fn) { this.p.on('exit', fn); this.p.stdin.on('error', () => {}); }
+  // Resolves once the relay has exited, so the port is free for the next open.
+  close() {
+    const p = this.p;
+    if (p.exitCode !== null || p.signalCode !== null) return Promise.resolve();
+    const gone = new Promise(res => p.once('exit', res));
+    try { p.stdin.end(); } catch { /* gone */ }             // the relay closes the port and exits
+    const kill = setTimeout(() => { try { p.kill(); } catch { /* gone */ } }, 1500);
+    kill.unref();
+    return gone.then(() => clearTimeout(kill));
+  }
+}
+
 // spec: 'COM5' or '/dev/ttyACM0' (serial), 'tcp:HOST:PORT', or 'run:PROGRAM'
 function openTransport(spec, baud = 115200) {
   if (spec.startsWith('tcp:')) {
@@ -117,7 +163,7 @@ function openTransport(spec, baud = 115200) {
     return TcpTransport.open(host || '127.0.0.1', Number(port));
   }
   if (spec.startsWith('run:')) return ProcessTransport.open([spec.slice(4).trim().replace(/^"|"$/g, '')]);
-  return SerialTransport.open(spec, baud);
+  return process.platform === 'win32' ? RelayTransport.open(spec, baud) : SerialTransport.open(spec, baud);
 }
 
 function sleep(ms) { return new Promise(r => setTimeout(r, ms)); }
@@ -246,14 +292,23 @@ class Link {
     return this.locked(async () => {
       if (this.unsure) await this.resync();
       this.write(line + '\n' + MARKER + '\n');
-      let text;
+      let text, got;
       try {
-        text = await this.takeUntil(RS, timeout, stop);
+        // the marker's reply, or the board's banner: the line reset it (REBOOT), and
+        // the marker sent after it was lost in the reset
+        got = await this.waitFor(b => {
+          const i = b.indexOf(RS), m = RESTART_RE.exec(b);
+          if (m && (i < 0 || m.index < i)) return { reset: m };
+          return i >= 0 ? { rs: i } : null;
+        }, timeout, stop);
       } catch (e) {
         if (e instanceof Stopped) { this.unsure = true; this.busyWith = line; }
         throw e;
       }
-      if (text === null) { this.unsure = true; this.busyWith = line; throw new Timeout(line); }
+      if (got === null) { this.unsure = true; this.busyWith = line; throw new Timeout(line); }
+      if (got.reset) return this.afterRestart(got.reset);
+      text = this.buf.slice(0, got.rs);
+      this.buf = this.buf.slice(got.rs + 1);
       if (text.endsWith('.( ')) {
         const tail = ')\n' + RS;
         const echoed = await this.waitFor(b => (b.length >= 3 || !tail.startsWith(b) ? b.slice(0, 3) === tail : null), 2000);
@@ -291,6 +346,23 @@ class Link {
     });
   }
 
+  async afterRestart(m) {
+    // The banner came before the marker's reply: the board restarted, and the
+    // session starts again. Shown in the board's order: the loader's messages
+    // (before the banner), the banner, then what ran after it (a TURNKEY word).
+    // Lines left from our marker, cut by the reset (")", ") ?-13"), are dropped.
+    const ours = l => !l.trim() || l.trim() === 'ok' || l.includes('STATE #40 + !') || l.includes(SYNC) || l.includes(RS)
+      || /^[.( )]*( ?\?-\d+)? *(ok)?$/.test(l.replace(/\u0000/g, '').trim());
+    const lines = s => s.replace(/\u0000/g, '').split('\n').filter(l => !ours(l));
+    const before = lines(this.buf.slice(0, m.index));
+    const banner = m[0].replace(/\u0000/g, '').trim();
+    this.buf = this.buf.slice(m.index + m[0].length);
+    const after = lines(await this.resync());     // printed after the banner comes before the resync's reply
+    const rep = new Reply('', null, true);
+    rep.restarted = [...before, banner, ...after].join('\n');
+    return rep;
+  }
+
   async afterReset(line, text) {
     // The board echoed our marker line: echo is on again, so it was reset.
     this.buf = this.buf.slice(3);                // ) \n RS of the echo
@@ -312,7 +384,7 @@ class Link {
       try { this.write(ECHO_ON + '\n'); await sleep(50); } catch { /* gone */ }
     }
     this.closed = true;
-    this.t.close();
+    await this.t.close();
   }
 }
 

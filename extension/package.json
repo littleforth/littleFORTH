@@ -2,7 +2,7 @@
   "name": "littleforth",
   "displayName": "littleFORTH",
   "description": "A small, native Forth for microcontrollers, with live, interactive development and debugging in VS Code.",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -162,6 +162,16 @@
         "title": "Reset Target",
         "category": "Forth",
         "icon": "$(debug-restart)"
+      },
+      {
+        "command": "forth.restartEscape",
+        "title": "Restart Holding Escape (skip TURNKEY)",
+        "category": "Forth"
+      },
+      {
+        "command": "forth.restartSafe",
+        "title": "Restart in Safe Mode (skip the saved image)",
+        "category": "Forth"
       },
       {
         "command": "forth.console",
@@ -383,6 +393,11 @@
       }
     ],
     "configurationDefaults": {
+      "[forth]": {
+        "editor.tabSize": 4,
+        "editor.insertSpaces": true,
+        "editor.detectIndentation": false
+      },
       "editor.semanticTokenColorCustomizations": {
         "rules": {
           "function.defaultLibrary.stack:forth": {

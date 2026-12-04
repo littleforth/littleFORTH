@@ -2,23 +2,33 @@
 "regions":[
 [
 268435456,
-268435560,
-"flash: boot (the vector pair, IMAGE_DEF, the copy into RAM)"
+268436292,
+"flash: boot (the vector pair, IMAGE_DEF, the boot loader)"
 ],
 [
-268435560,
-268443628,
+268439552,
+268447444,
 "flash: the kernel, copied into RAM when the board starts"
 ],
 [
-272105472,
-272140724,
+268447744,
+268461896,
 "flash: the register table (names of the chip's registers)"
 ],
 [
-272498688,
-272629760,
+268464128,
+268484608,
+"flash: the assembler block (lib/thumb2/asm.fth, compiled)"
+],
+[
+268484608,
+268537856,
 "flash: the SAVE area (the dictionary SAVE wrote, restored at boot)"
+],
+[
+268537856,
+268562432,
+"flash: the drivers block (lib/rp2350/drivers, compiled)"
 ],
 [
 536870912,
@@ -27,110 +37,124 @@
 ],
 [
 536871184,
-536879252,
-"RAM: the kernel's code and constants (copied from flash)"
-],
-[
-536879252,
-536879328,
+536871260,
 "RAM: the state at the last fault (pc, registers, the data stack)"
 ],
 [
-536879328,
-536879332,
+536871260,
+536871264,
 "RAM: IPSR of the interrupt being handled, for fault()"
 ],
 [
-536879332,
-536879540,
+536871264,
+536871472,
 "RAM: interrupt handlers (one xt per IRQ, IRQ!)"
 ],
 [
-536879540,
-536879560,
+536871472,
+536871492,
 "RAM: the error recovery point (ABORT, THROW)"
 ],
 [
-536879560,
-536945096,
-"RAM: the dictionary"
-],
-[
-536945096,
-536945448,
+536871492,
+536871848,
 "RAM: kernel variables (STATE BASE >IN SOURCE HERE LATEST, the input line, WORD, HOLD)"
 ],
 [
-536945448,
-536945452,
+536871848,
+536871852,
 "RAM: the pointer to the kernel variables"
 ],
 [
-536945452,
-536946028,
+536871852,
+536872428,
 "RAM: the data stack"
 ],
 [
-536946028,
-536946032,
+536872428,
+536872432,
 "RAM: characters dropped by the last accept"
 ],
 [
-536946032,
-536946033,
+536872432,
+536872433,
 "RAM: something printed on this line"
 ],
 [
-536946033,
-536946034,
+536872433,
+536872434,
 "RAM: the console's receive buffer, filled by the UART interrupt"
 ],
 [
-536946034,
-536946035,
+536872434,
+536872435,
 "RAM: the console's receive buffer, filled by the UART interrupt"
 ],
 [
-536946035,
-536946163,
+536872435,
+536872563,
 "RAM: the console's receive buffer, filled by the UART interrupt"
 ],
 [
-536946164,
-537395200,
-"RAM: free, then the return stack (rsp grows down from the top)"
+536872564,
+536872580,
+"RAM: bootinfo"
+],
+[
+536872580,
+536875008,
+"RAM: free"
+],
+[
+536875008,
+536882900,
+"RAM: the kernel's code and constants (copied from flash)"
+],
+[
+536883200,
+536932352,
+"RAM: the dictionary"
+],
+[
+536932352,
+536936448,
+"RAM: the return stack (rsp grows down from the top, MSPLIM at the bottom)"
 ]
 ],
 "cells":{
-"536945096":"STATE",
-"536945100":"BASE",
-"536945104":">IN",
-"536945108":"SOURCE (src)",
-"536945112":"SOURCE (srclen)",
-"536945116":"srcid (0 console, -1 EVALUATE)",
-"536945120":"HERE (dictionary pointer)",
-"536945124":"latest (newest header)",
-"536945128":"LEAVE (LEAVE chain while compiling a loop)",
-"536945132":"hld (pictured numeric output pointer)",
-"536945136":"echo (ACCEPT echoes input when set)",
-"536945140":"blktab (library block name table, 0: none; set at boot from the block header, the builder points it at its RAM table)",
-"536945144":"dot (TYPE.WORD, put together for INSTANCE.WORD), 32 bytes",
-"536945176":"tib, 128 bytes",
-"536945304":"WORD (WORD: counted string), 66 bytes",
-"536945370":"HOLD (<# ... #> builds down from the end), 72 bytes",
-"536945444":"csp (the depth at :, checked at ;)",
-"536945452":"data stack guard (64 cells)",
-"536945708":"data stack: the deepest of 64 cells",
-"536945960":"data stack: the top (psp when empty)"
+"536871492":"STATE",
+"536871496":"BASE",
+"536871500":">IN",
+"536871504":"SOURCE (src)",
+"536871508":"SOURCE (srclen)",
+"536871512":"srcid (0 console, -1 EVALUATE)",
+"536871516":"HERE (dictionary pointer)",
+"536871520":"latest (newest header)",
+"536871524":"LEAVE (LEAVE chain while compiling a loop)",
+"536871528":"hld (pictured numeric output pointer)",
+"536871532":"echo (ACCEPT echoes input when set)",
+"536871536":"blktab (library block name table, 0: none; set at boot from the block header, the builder points it at its RAM table)",
+"536871540":"farxt (the block builder's: given an xt out of BL reach, gives the veneer to call; 0: such a call is refused (?-21))",
+"536871544":"dot (TYPE.WORD, put together for INSTANCE.WORD), 32 bytes",
+"536871576":"tib, 128 bytes",
+"536871704":"WORD (WORD: counted string), 66 bytes",
+"536871770":"HOLD (<# ... #> builds down from the end), 72 bytes",
+"536871844":"csp (the depth at :, checked at ;)",
+"536871852":"data stack guard (64 cells)",
+"536872108":"data stack: the deepest of 64 cells",
+"536872360":"data stack: the top (psp when empty)"
 },
 "code":[
 [
-536871184,
-536879252
+536875008,
+536882900
 ],
 [
-536879560,
-536945096
+536883200,
+536932352
 ]
-]
+],
+"callBi":536881372,
+"kbase":268435456,
+"farScale":2
 }

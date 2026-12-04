@@ -15,6 +15,7 @@ const model = require('./model');
 const language = require('./language');
 const H = require('./hotreload');
 const { findOpenocd, openocdArgs, setStore, installOpenocd } = require('./openocd');
+const L = require('./link');
 
 let forth, con, lang, diags, status;
 const sent = new Map();          // file -> its text as last sent to the board
@@ -48,6 +49,8 @@ async function menu() {
     ...(c ? [{ label: '$(graph-line) Scope', cmd: 'forth.plot' }, { label: '$(flame) Profile…', cmd: 'forth.profile' }, { label: '$(debug-alt) Debug', cmd: 'forth.debug' },
       ...((BOARDS.get(forth.board) || {}).picture ? [{ label: '$(circuit-board) Pins', cmd: 'forth.boardPicture' }] : []),
       { label: '$(save) SAVE to flash', cmd: 'forth.save' }, { label: '$(debug-restart) Reset target', cmd: 'forth.reset' }] : []),
+    ...(boardName() === 'Pico 2' ? [{ label: '$(debug-step-over) Restart holding Escape (skip TURNKEY)', cmd: 'forth.restartEscape' },
+      { label: '$(shield) Restart in safe mode (skip the saved image)', cmd: 'forth.restartSafe' }] : []),
     { label: '$(notebook) New notebook', cmd: 'forth.newNotebook' },
     { label: '$(zap) Flash firmware', cmd: 'forth.flash' },
   ];
@@ -57,7 +60,14 @@ async function menu() {
 
 // ---- project settings: forth.json, else the settings ----
 function project() { return lang.project(); }
-function roots() { const p = project(); return [...p.libraries, ...(p.dir ? [p.dir] : [])]; }
+// the project's libraries and folder, then the board's RAM-side files packaged with the
+// extension (lib/, tools/firmware.js): SAVE and their \ INCLUDEs work without the repository
+let extLib = null;
+function roots() {
+  const p = project(), chip = BOARDS.chipOf(boardName());
+  const own = extLib && chip ? [path.join(extLib, chip, 'drivers')].filter(d => fs.existsSync(d)) : [];
+  return [...p.libraries, ...(p.dir ? [p.dir] : []), ...own];
+}
 function boardName() { return forth.board || lang.board(); }
 
 async function connect() {
@@ -111,7 +121,7 @@ async function sendLines(lines, title, byWord) {
         const pc = Math.floor((100 * (i + 1)) / lines.length);
         if (pc > last) { prog.report({ increment: pc - last }); last = pc; }
         if (r.text && r.error === null) con.out(r.text + '\n');
-      }, byWord);
+      }, byWord, lang.index().asmNames());
     });
   } catch (e) {
     con.out(`\x1b[31m${e.message}\x1b[0m\n`);
@@ -141,7 +151,7 @@ async function sendFile(uri) {
   const doc = uri && uri.fsPath ? await vscode.workspace.openTextDocument(uri) : ed && ed.document;
   if (!doc || doc.languageId !== 'forth') { vscode.window.showWarningMessage('Forth: open a Forth file to send'); return; }
   if (!(await ensure())) return;
-  const ctx = { stack: [], seen: new Set(), skipped: [], files: [] };
+  const ctx = { stack: [], seen: new Set(), skipped: [], files: [], firmware: (BOARDS.get(boardName()) || {}).inFirmware || [] };
   let lines;
   try {
     lines = B.expand(doc.uri.fsPath, roots(), doc.getText(), tableDirs(), ctx);
@@ -155,6 +165,8 @@ async function sendFile(uri) {
   }
   const inc = ctx.files.length - 1;
   con.out(`\x1b[33m▸ send ${path.basename(doc.uri.fsPath)}${inc ? ` (+${inc} include${inc === 1 ? '' : 's'})` : ''}, ${lines.length} lines\x1b[0m\n`);
+  if (ctx.inFirmware.length)
+    con.out(`\x1b[33m▸ in the firmware, not sent: ${ctx.inFirmware.map(f => path.basename(f)).join(' ')}\x1b[0m\n`);
   const own = doc.uri.fsPath;      // the file itself a word at a time (the debugger steps it); its includes a line at a time
   const res = await sendLines(lines, `Forth: sending ${path.basename(own)}`, ln => ln.file === own);
   // what the board now has of each file: hot reload sends only what changes from here
@@ -225,11 +237,90 @@ async function save() {
   con.out(r.error === null ? '\x1b[32m▸ saved to flash\x1b[0m\n' : `\x1b[31mSAVE ? ${B.throwText(r.error)} (${r.error})\x1b[0m\n`);
 }
 
+// Reset Target: on the Pico 2 with OpenOCD, through the Debug Probe, so a hung or
+// halted CPU is reset too (a REBOOT typed on the console needs the CPU running);
+// otherwise REBOOT on the console.
 async function reset() {
+  if (boardName() === 'Pico 2' && findOpenocd()) {
+    if (vscode.debug.activeDebugSession) { vscode.window.showErrorMessage('Forth: Reset Target needs the Debug Probe: end the debug session first'); return; }
+    return restartEscape('plain');
+  }
   if (!forth.connected) return;
   con.show(true);
   con.out('\x1b[2mREBOOT\x1b[0m\n');
   try { await forth.run('REBOOT'); } catch { /* the board restarts mid-line */ }
+}
+
+// Restart holding Escape: the board is reset through the Debug Probe (OpenOCD) while
+// Escape is sent on the console, so the boot loader skips the TURNKEY word (a word
+// that hangs is recovered this way). Without OpenOCD the user presses reset.
+// Restart in safe mode: the boot loader skips the saved image (it stays in flash)
+// and the dictionary starts empty. The request is $5AFEB007 in WATCHDOG.SCRATCH0
+// (board/pico2.c; the boot ROM uses SCRATCH2 to 7 only). Through the Debug Probe it
+// is written after the reset, with the CPU halted, so a word that never returns
+// cannot stop it; without OpenOCD it is typed at the console, then REBOOT.
+const SAFE_REQ = 0x5AFEB007, WDOG_SCRATCH0 = 0x400D800C;
+async function restartSafe() { return restartEscape('safe'); }
+
+// mode: 'escape' (skip TURNKEY), 'safe' (skip the saved image), 'plain' (Reset Target)
+async function restartEscape(mode = 'escape') {
+  const safe = mode === 'safe', plain = mode === 'plain';
+  require('./probe').release();          // its OpenOCD needs the probe
+  const board = boardName();
+  const what = safe ? 'Restart in safe mode' : plain ? 'Reset' : 'Restart holding Escape';
+  if (board && board !== 'Pico 2') { vscode.window.showErrorMessage(`Forth: ${what} is for the Pico 2`); return; }
+  if (safe && forth.connected && !findOpenocd()) {
+    con.show(true);
+    con.out('\x1b[2mrestart in safe mode (console)\x1b[0m\n');
+    try { await forth.run(`$${SAFE_REQ.toString(16)} $${WDOG_SCRATCH0.toString(16)} ! REBOOT`); } catch { /* the board restarts mid-line */ }
+    return;
+  }
+  let port = forth.spec && forth.spec !== 'wasm' && !/^(run|tcp):/.test(forth.spec) ? forth.spec : forth.preferred;
+  if (forth.connected) await forth.disconnect();
+  if (!port) port = (await forth.candidates())[0];
+  if (!port) { vscode.window.showErrorMessage('Forth: no serial port for the board'); return; }
+  con.show(true);
+  con.out(`\x1b[2m${what.toLowerCase()} (${port})\x1b[0m\n`);
+  const oc = findOpenocd();
+  const base = oc && openocdArgs('Pico 2', oc);
+  let t;
+  try { t = await L.openTransport(port, project().baud || 115200); }
+  catch (e) { con.out(`\x1b[31m${e.message}\x1b[0m\n`); return; }
+  let seen = '';
+  const banner = new Promise(res => t.onData(s => { seen += s; if (/littleFORTH\r?\n/.test(seen)) res(true); }));
+  const esc = safe || plain ? null : setInterval(() => { try { t.write('\x1b'); } catch { /* closed */ } }, 20);
+  let ok = false;
+  try {
+    if (base) {
+      const argv = [...base.slice(1), '-c', 'init', ...(safe
+        ? ['-c', 'reset halt', '-c', `mww 0x${WDOG_SCRATCH0.toString(16)} 0x${SAFE_REQ.toString(16)}`, '-c', 'resume']
+        : ['-c', 'reset run']), '-c', 'shutdown'];
+      const reset = new Promise(res => require('child_process').execFile(base[0], argv, { timeout: 20000 },
+        (e, so, se) => res(e ? `${se || e.message}`.split(/\r?\n/).filter(l => /Error/.test(l)).pop() || e.message : null)));
+      const first = await Promise.race([banner, reset]);
+      if (first === true) ok = true;
+      else {
+        if (first) con.out(`\x1b[31mOpenOCD: ${first.trim()}\x1b[0m\n`);
+        ok = await Promise.race([banner, new Promise(res => setTimeout(() => res(false), 5000))]);
+      }
+    } else {
+      if (safe) {
+        con.out('\x1b[31mOpenOCD not found, and the console is not connected: type REBOOT-SAFE, or install OpenOCD\x1b[0m\n');
+        try { await t.close(); } catch { /* gone */ }
+        return;
+      }
+      vscode.window.showInformationMessage('Forth: press the reset button on the board now (Escape is being sent)');
+      ok = await Promise.race([banner, new Promise(res => setTimeout(() => res(false), 30000))]);
+    }
+  } catch (e) { con.out(`\x1b[31m${e.message}\x1b[0m\n`); }
+  if (esc) clearInterval(esc);
+  await new Promise(r => setTimeout(r, 300));
+  try { await t.close(); } catch { /* gone */ }
+  if (!ok) { con.out('\x1b[31mno banner: the board did not restart\x1b[0m\n'); return; }
+  const text = seen.replace(/\u0000|\x1b|\r/g, '').split('\n').filter(l => l.trim()).join('\n');
+  con.out(`\x1b[33m▸ the board restarted${safe ? '; safe mode: the saved image was skipped' : plain ? '' : '; the TURNKEY word was skipped'}\x1b[0m\n${text}\n`);
+  await new Promise(r => setTimeout(r, 1000));          // the relay lets go of the port
+  await forth.connect(port, project().baud || 115200);
 }
 
 function firmware(board = boardName()) {
@@ -246,6 +337,7 @@ function firmware(board = boardName()) {
 }
 
 async function flash() {
+  require('./probe').release();          // flashing through the probe needs it free
   const board = await (async () => {
     if (forth.board && forth.board !== 'Host build') return forth.board;
     const pick = await vscode.window.showQuickPick(BOARDS.real.filter(b => b.flash).map(b => b.name), { placeHolder: 'Which board?' });
@@ -274,6 +366,7 @@ async function flash() {
 // ---- activate ----
 function activate(context) {
   const sub = x => context.subscriptions.push(x);
+  if (context.extensionPath) extLib = path.join(context.extensionPath, 'lib');
   if (context.globalStorageUri) setStore(path.join(context.globalStorageUri.fsPath, 'openocd'));
   forth = new Forth();
   Object.defineProperty(forth, 'preferred', { get: () => (lang && lang.project().port) || vscode.workspace.getConfiguration('forth').get('port') || null });
@@ -324,6 +417,8 @@ function activate(context) {
   cmd('forth.stop', () => forth.interrupt());
   cmd('forth.save', save);
   cmd('forth.reset', reset);
+  cmd('forth.restartEscape', () => restartEscape('escape'));
+  cmd('forth.restartSafe', restartSafe);
   cmd('forth.flash', flash);
   const inspector = new (require('./inspector').Inspector)(vscode, forth, lang);
   // a word opens in the Overview's Inspect tab; a register in the inspector (bit fields, live, editable)
@@ -336,7 +431,7 @@ function activate(context) {
   cmd('forth.inspect', x => inspect(x && x.word ? x.word : x));
   cmd('forth.boardPicture', () => overview.open('Pins', null, 'Board'));
   if (vscode.debug) require('./profileview').register(vscode, context, forth, lang, ensure, n => inspect(n));
-  if (vscode.notebooks) require('./notebook').register(vscode, context, forth, ensure);
+  if (vscode.notebooks) require('./notebook').register(vscode, context, forth, ensure, () => lang.index().asmNames());
   const memory = new (require('./memory').Memory)(vscode, forth, lang, () => firmware());
   cmd('forth.memory', x => memory.open(x));
   if (vscode.debug) memory.session = require('./debugview').register(vscode, context, forth, con, lang, ensure);
@@ -364,6 +459,6 @@ function activate(context) {
   setTimeout(() => { if (!forth.connected && forth.state === 'off') forth.connect().then(ok => { if (ok) con.show(true); }); }, 500);
 }
 
-function deactivate() { return forth ? forth.disconnect() : undefined; }
+function deactivate() { const P = require('./probe'); P.setKeep(false); P.release(); return forth ? forth.disconnect() : undefined; }
 
 module.exports = { activate, deactivate, _forth: () => forth, _console: () => con };

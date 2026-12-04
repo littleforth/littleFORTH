@@ -1,0 +1,52 @@
+{
+ "cells": [
+  {
+   "kind": "markdown",
+   "source": "# First steps\nEach cell runs on the board when it is run (Shift+Enter). The stack it leaves is shown under it.\n\nConnect first: **Forth: Connect**, or the status bar."
+  },
+  {
+   "kind": "markdown",
+   "source": "## Numbers and the stack\nA number is pushed onto the data stack. `.` takes the top number off and prints it."
+  },
+  {
+   "kind": "forth",
+   "source": "2 3 + ."
+  },
+  {
+   "kind": "forth",
+   "source": "7 6 *"
+  },
+  {
+   "kind": "markdown",
+   "source": "The cell above left `42` on the stack. `DUP` copies the top, `SWAP` exchanges the top two, `DROP` discards the top."
+  },
+  {
+   "kind": "forth",
+   "source": "DUP .  DROP"
+  },
+  {
+   "kind": "markdown",
+   "source": "## New words\n`:` starts a definition and `;` ends it. The stack comment `( n -- n*n )` shows what the word takes and leaves."
+  },
+  {
+   "kind": "forth",
+   "source": ": SQUARED ( n -- n*n )  DUP * ;\n9 SQUARED ."
+  },
+  {
+   "kind": "markdown",
+   "source": "## Loops\n`DO ... LOOP` counts from the second number up to, but not including, the first. `I` is the count."
+  },
+  {
+   "kind": "forth",
+   "source": ": COUNT-UP ( n -- )  0 DO  I .  LOOP ;\n5 COUNT-UP"
+  },
+  {
+   "kind": "markdown",
+   "source": "## Registers\nThe firmware knows the name of every peripheral register. A register name is its address; `@` reads it.\n`TIMER0.TIMERAWL` counts microseconds once TIMER0 is running."
+  },
+  {
+   "kind": "forth",
+   "source": "TIMER0.INIT\nTIMER0.TIMERAWL @ U.\nTIMER0.TIMERAWL @ U."
+  }
+ ]
+}

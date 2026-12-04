@@ -13,3 +13,14 @@ for (const f of require('../boards').real.flatMap(b => b.firmware || [])) {   //
   fs.copyFileSync(src, path.join(out, f));
   console.log(`firmware/${f}: ${fs.statSync(src).size} B`);
 }
+// the Forth files each board keeps in RAM (its ramLib, paths under lib/), to lib/ in the
+// extension: found after the project's own folders (extension.js roots)
+const lib = path.join(__dirname, '..', '..', 'lib'), libOut = path.join(__dirname, '..', 'lib');
+fs.rmSync(libOut, { recursive: true, force: true });
+for (const f of require('../boards').real.flatMap(b => b.ramLib || [])) {
+  const src = path.join(lib, f), dst = path.join(libOut, f);
+  if (!fs.existsSync(src)) { console.error(`${src} missing`); process.exit(1); }
+  fs.mkdirSync(path.dirname(dst), { recursive: true });
+  fs.copyFileSync(src, dst);
+  console.log(`lib/${f}: ${fs.statSync(src).size} B`);
+}
