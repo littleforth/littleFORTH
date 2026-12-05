@@ -21,7 +21,7 @@ gate k  "E1 full m33"       python3 -I tools/expect.py qemu33 test/full-m33.fth
 gate k  "E3 regs m33"       python3 -I tools/expect.py qemu33 test/regs.fth
 gate k  "far call m33"      python3 -I tools/expect.py qemu33 test/blkcall.fth
 gate k  "X4 asm m33"        python3 -I tools/asmcheck.py run qemu33
-# the assembler block: built here, then run from the block (dev/design/architecture-design.md s.2.4)
+# the assembler block: built here, then run from the block (docs/kernel.md, "Library blocks")
 gate k  "asm block build"   make -s build/rp2350-asm.blk
 gate k  "X4 asm block m33"  python3 -I tools/asmcheck.py block
 # the drivers block, the next in the chain (s.2.7): both blocks loaded
