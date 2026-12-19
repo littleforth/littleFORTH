@@ -55,7 +55,8 @@ BOARDS = {b["name"]: (b["id"], b["table"]) for b in json.loads(subprocess.run(
 CHIPS = sorted(os.path.basename(os.path.dirname(d)) for d in glob.glob(os.path.join(ROOT, "lib", "*", "registers")))
 # wording for the kernel's variables (a symbol not named here is described by the
 # comment at its definition in the source)
-WORDING = {"vtab": "the vector table", "ram_dict": "the dictionary",
+WORDING = {**dict.fromkeys(("ring", "head", "tail"), "the console's receive buffer, filled by the UART interrupt"),
+           "vtab": "the vector table", "ram_dict": "the dictionary",
            "irq_xt": "interrupt handlers (one xt per IRQ, IRQ!)", "jb": "the error recovery point (ABORT, THROW)",
            "sysv": "kernel variables (STATE BASE >IN SOURCE HERE LATEST, the input line, WORD, HOLD)",
            "S": "the pointer to the kernel variables", "dstack": "the data stack",
