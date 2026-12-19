@@ -1,5 +1,14 @@
 # Changes
 
+## 0.6.4 (beta)
+
+- The editor knows the words of the drivers and the assembler in the firmware
+  without their source in the workspace: they are not reported as unknown
+  words, and they have hover text and completion. `01-blink.fth` and the other
+  examples open without warnings.
+- Overview: a file outside the workspace is shown by its name, not its full
+  path.
+
 ## 0.6.3 (beta)
 
 - Pico 2: `SAVE`, `EMPTY` and `TURNKEY` are in the firmware, in a third

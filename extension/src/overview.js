@@ -97,8 +97,11 @@ class Overview {
     this.panel.webview.html = page(vscode, this.panel.webview);
   }
 
-  // a file's path as the workspace shows it
-  rel(p) { const w = this.vscode.workspace; return w.asRelativePath ? w.asRelativePath(p, false) : path.basename(p); }
+  // a file's path as the workspace shows it; outside the workspace, its name
+  rel(p) {
+    const w = this.vscode.workspace, r = w.asRelativePath ? w.asRelativePath(p, false) : p;
+    return /^([a-z]:)?[\\/]/i.test(r) ? r.split(/[\\/]/).pop() : r;
+  }
 
   // A word as written and as it is on the board, for the Inspect tab
   async inspect(name) {

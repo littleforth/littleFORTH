@@ -9,6 +9,7 @@ const path = require('path');
 const model = require('./model');
 const A = require('./thumb2asm');
 const H = require('./asmhelp');
+const { driversOf } = require('./wordgroups');
 
 const LANG = 'forth';
 const EXTS = ['.fth', '.fr', '.4th'];
@@ -56,6 +57,7 @@ function rebuild() {
   project = readProject();
   const chip = BOARDS.chipOf(board());
   ix = new model.Index(BUILTINS, chip ? require(`../data/${chip}.json`) : {});
+  ix.setFirmware(driversOf(chip));
   ix.prefer = () => prefer();
   ix.chip = chip;                                             // the Words view shows only this chip's libraries
   const dirs = [...(vscode.workspace.workspaceFolders || []).map(f => f.uri.fsPath), ...project.libraries];
@@ -122,6 +124,7 @@ function asmHover(doc, pos) {
 }
 
 function where(def) {
+  if (!def.path) return def.where === 'firmware' ? `${def.file}, in the firmware` : def.file;
   return `${path.basename(def.path)}:${def.line + 1}`;
 }
 

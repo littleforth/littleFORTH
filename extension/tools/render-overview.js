@@ -64,7 +64,7 @@ function data() {
     dictLo: '20003130', here: '20003298',
     words: words.map(([name, bytes], k) => ({ name, bytes, h: 0x20003130 + words.slice(0, k).reduce((n, w) => n + w[1], 0), head: 16, code: bytes - 16 })),
     chipLine, blocks: { asm: use[0x10007000] ?? null, drv: use[0x10019000] ?? null, lib: 451 },
-    sys: { version: '0.6.3', stamp: 0x7D806515, boardStamp: 0x7D806515, probe: 'Debug Probe' },
+    sys: { version: '0.6.4', stamp: 0x7D806515, boardStamp: 0x7D806515, probe: 'Debug Probe' },
     mine: words.map(([name]) => ({ name, def: ':', stack: name === 'READINGS' ? '( n -- )' : '', note: '', bytes: null, file: 'examples/rp2350/06-adc.fth', line: 29 })),
     stack: [], depth: 0, deepest: 9, cells: 64, where: null, halted: false, rs: null,
   };

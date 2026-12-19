@@ -105,7 +105,7 @@ async function inspect(name, env) {
   } else {
     const fi = fw.findIndex(([, nm]) => nm.toUpperCase() === un);
     const at = fi >= 0 ? fw[fi] : [...builtins].find(([, nm]) => nm.toUpperCase() === un);
-    if (!at) { out.why = c.kind === 'word' ? 'not in the dictionary: the file was not sent' : 'not in the dictionary'; return out; }
+    if (!at) { out.why = c.kind === 'word' && c.def.path ? 'not in the dictionary: the file was not sent' : 'not in the dictionary'; return out; }
     out.onBoard = true; out.kind = fi >= 0 ? (c.kind === 'word' ? 'word' : 'firmware') : 'builtin';
     lo = at[0];
     let hi0;

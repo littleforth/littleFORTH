@@ -51,7 +51,7 @@ function register(context, session, env) {
         index: () => env.index(),
         board: () => session.board(),
         lineMap: () => session.lineMap,
-        definition: n => env.index().word(n),
+        definition: n => { const d = env.index().word(n); return d && d.path ? d : null; },   // a driver word may have no source here
         definitionsIn: p => model.definitions(textOf(p), p),
         lineText: (p, n) => { try { return textOf(p).split(/\r?\n/)[n - 1]; } catch { return null; } },
         // Never probe the port: connecting to a GDB server halts the CPU. Start

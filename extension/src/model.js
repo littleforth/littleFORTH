@@ -151,6 +151,16 @@ class Index {
     }
     this.files = new Map();                         // path -> {NAME: def}
     this.texts = new Map();
+    this.firmware = {};                             // NAME: def, no path: the driver files' words (setFirmware)
+  }
+
+  // The words of the chip's driver files (data/<chip>.drivers.json), known without
+  // their source in the workspace. A file that defines one of them comes first.
+  setFirmware(files) {
+    this.firmware = {};
+    for (const f of files)
+      for (const [name, stack, note] of f.words)
+        this.firmware[name.toUpperCase()] = { name, stack, note, path: null, file: f.file, where: f.where, line: 0, col: 0 };
   }
 
   // Defining words the files make (CODE, reg:): a file that uses one is read again
@@ -158,6 +168,7 @@ class Index {
   definers() {
     const s = new Set();
     for (const d of this.files.values()) for (const x of d.definers || []) s.add(x);
+    for (const [k, d] of Object.entries(this.firmware)) if (/"name"/.test(d.stack)) s.add(k);
     return s;
   }
   setFile(path, text) {
@@ -176,6 +187,7 @@ class Index {
       for (const [k, defs] of this.files) if (defs[u] && k.toLowerCase() === p.toLowerCase()) return defs[u];
     // then files not in another chip's folder, then any
     for (const [k, defs] of this.files) if (defs[u] && !otherChip(k, this.chip)) return defs[u];
+    if (this.firmware[u]) return this.firmware[u];
     for (const defs of this.files.values()) if (defs[u]) return defs[u];
     return null;
   }
@@ -183,6 +195,7 @@ class Index {
   allWords() {
     const out = new Map();
     for (const defs of this.files.values()) for (const [k, d] of Object.entries(defs)) if (!out.has(k)) out.set(k, d);
+    for (const [k, d] of Object.entries(this.firmware)) if (!out.has(k)) out.set(k, d);
     return out;
   }
 
