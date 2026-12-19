@@ -7,7 +7,7 @@ const path = require('path');
 const fs = require('fs');
 const M = require('../src/memory');
 // the Pico 2 kernel's addresses, from its generated kernel.fth (they move when the kernel changes)
-const KF = fs.readFileSync(path.join(__dirname, '../../lib/rp2350/drivers/kernel.fth'), 'utf8');
+const KF = fs.readFileSync(path.join(__dirname, '../../lib/rp2350/system/kernel.fth'), 'utf8');
 const kconst = n => parseInt(KF.match(new RegExp('\\$([0-9A-F]+) CONSTANT ' + n + ' '))[1], 16);
 const DICT0 = kconst('DICT0'), HEREPTR = kconst("'HERE");
 
@@ -118,18 +118,14 @@ test('register space: only registers safe to read are read', async () => {
   assert.strictEqual(v[1], 0, 'UARTFR read');
 });
 
-test('the close-up: the region shown and its neighbours, named, HERE inside', () => {
+test('above the rows: RAM, Flash, Registers, and the region of the address shown, named once', () => {
   const ctx = { here: 0x20003284, recs: [{ h: 0x20003188, name: 'X', lo: 0x20003190, hi: 0x20003284 }] };
-  const html = M.mapHtml('Pico 2', ctx, 0x20003204, null);
-  const zoom = html.slice(html.indexOf('class="zbar"'));
-  assert.match(zoom, /zseg dict cur[^]*<span>dictionary<\/span><small>48 KB/);
-  assert.match(zoom, /kernel \(exe\)/);
-  assert.match(zoom, /return stack/);
-  assert.match(zoom, /title="HERE \$20003284"/);
-  assert.match(html, /not to scale/);
-  assert.strictEqual(M.mapHtml('Pico 2', ctx, 0x30000000, null).includes('class="zbar"'), false, 'none outside the map');
-  const regs = M.mapHtml('Pico 2', ctx, 0xD0000010, null);
+  const html = M.mapHtml('Pico 2', ctx, 0x20003204);
+  assert.match(html, /data-area="RAM" class="on">RAM/);
+  assert.match(html, /<b>user dictionary<\/b>[^]*\$20003000<\/span> to <span class="mono">\$[0-9A-F]{8}<\/span> · 48 KB/);
+  assert.doesNotMatch(html, /neighbourhood|not to scale|zbar/);
+  assert.doesNotMatch(M.mapHtml('Pico 2', ctx, 0x30000000), /class="where"/, 'no region outside the map');
+  const regs = M.mapHtml('Pico 2', ctx, 0xD0000010);
   assert.match(regs, /data-area="Peripherals" class="on">Registers/, 'a register: the Registers switch on');
-  assert.match(regs, /zseg per cur[^]*<span>SIO<\/span>/, 'the peripheral named in the close-up');
   assert.match(regs, /<b>SIO\.[A-Z_0-9]+<\/b>/, 'the register named');
 });

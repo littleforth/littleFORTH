@@ -7,6 +7,6 @@
 
 \ type: XIP_AUX
 $50500000 CONSTANT XIP_AUX
-$50500000 CONSTANT XIP_AUX.STREAM                  \ Read the XIP stream FIFO (fast bus access to XIP_CTRL_STREAM
-$50500004 CONSTANT XIP_AUX.QMI_DIRECT_TX           \ Write to the QMI direct-mode TX FIFO (fast bus access to QMI
-$50500008 CONSTANT XIP_AUX.QMI_DIRECT_RX           \ Read from the QMI direct-mode RX FIFO (fast bus access to QM
+$50500000 CONSTANT XIP_AUX.STREAM                  \ Read the XIP stream FIFO (fast bus access to...
+$50500004 CONSTANT XIP_AUX.QMI_DIRECT_TX           \ Write to the QMI direct-mode TX FIFO (fast bus access to...
+$50500008 CONSTANT XIP_AUX.QMI_DIRECT_RX           \ Read from the QMI direct-mode RX FIFO (fast bus access to...

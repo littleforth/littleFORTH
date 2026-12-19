@@ -11,8 +11,9 @@ const Img = require('./image');
 const T = require('./thumb');
 const I = require('./inspect');
 const { rows: decode } = require('./thumbdis');
-const { esc, nonce } = require('./views');
+const { esc } = require('./views');
 const PD = require('./periphdata');
+const { usedBy } = require('./inspector');
 const MAPS = require('../boards').maps;
 
 const u32 = v => v >>> 0;
@@ -170,7 +171,7 @@ function evaluate(text, name, tick) {
     if (v === null || v === undefined) throw new Error(`${t}: not a word, register or number`);
     st.push(u32(v));
   }
-  if (st.length !== 1) throw new Error(`that leaves ${st.length} values; the address box wants one`);
+  if (st.length !== 1) throw new Error(`that leaves ${st.length} values: the address box takes one`);
   return st[0];
 }
 
@@ -216,7 +217,7 @@ class Memory {
   constructor(vscode, forth, lang, firmware) {
     this.vscode = vscode; this.forth = forth; this.lang = lang; this.firmware = firmware;
     this.session = null;                  // the debugger's (debugview.js): set by extension.js
-    this.panel = null;
+    this.host = null;                     // the Overview's Memory tab: {open(), shown(), post(m), reveal()}
     this.lens = 'forth';
     this.addr = null;                     // the page's first address (cells, bytes, code) or the record shown (forth)
     this.target = null;                   // what was asked for: highlighted
@@ -234,29 +235,23 @@ class Memory {
   // what: a word, register, address or phrase (string), a Words item ({word}), a
   // debugger variable ({variable: {memoryReference}}), a number; none: HERE.
   async open(what) {
-    const vscode = this.vscode;
     let text = null;
     if (typeof what === 'number') text = '$' + hex(what);
     else if (typeof what === 'string') text = what;
     else if (what && what.word) text = what.word;
     else if (what && what.variable && what.variable.memoryReference) text = '$' + String(what.variable.memoryReference).replace(/^0x/i, '');
     else if (what && what.variable && /0x[0-9a-f]+/i.test(what.variable.value || '')) text = '$' + /0x([0-9a-f]+)/i.exec(what.variable.value)[1];
-    if (!this.panel) {
-      this.panel = vscode.window.createWebviewPanel('forth.memory', 'Memory', vscode.ViewColumn.Active, { enableScripts: true, retainContextWhenHidden: true });
-      this.panel.onDidDispose(() => { this.panel = null; if (this.timer) clearInterval(this.timer); this.timer = null; });
-      this.panel.webview.onDidReceiveMessage(m => this.message(m).catch(e => this.post({ status: e.message, bad: true })));
-      this.panel.webview.html = pageHtml();
-      this.timer = setInterval(() => this.tick(), 1000);
-      if (this.timer.unref) this.timer.unref();
-    } else this.panel.reveal();
+    if (!this.host) throw new Error('the Overview is not set up');
+    await this.host.reveal();
+    if (!this.timer) { this.timer = setInterval(() => this.tick(), 1000); if (this.timer.unref) this.timer.unref(); }
     if (text) await this.go(text).catch(e => this.post({ status: e.message, bad: true }));
     else await this.draw();
   }
 
-  post(m) { if (this.panel) this.panel.webview.postMessage(m); }
+  post(m) { if (this.host && this.host.open()) this.host.post(m); }
 
   // The debugger stopped: what is on screen may have changed.
-  async stopped() { if (this.panel) await this.draw().catch(() => {}); }
+  async stopped() { if (this.host && this.host.open()) await this.draw().catch(() => {}); }
 
   // ---- where the bytes come from ----
   source() {
@@ -277,7 +272,7 @@ class Memory {
         write: async (a, v) => { const r = await link.locked(() => link.exchange(`$${hex(v)} $${hex(a)} !`, 5000)); if (r.error !== null) throw new Error(`! ? ${B.throwText(r.error)}`); },
       };
     }
-    if (link) return { kind: 'busy', status: f.state === 'busy' ? 'busy: executing' : 'compiling: end the definition (;)' };
+    if (link) return { kind: 'busy', status: f.state === 'busy' ? 'busy: executing' : 'a definition is open: end it with ;' };
     const fw = this.firmware && this.firmware();
     if (fw) {
       const rd = imageReader(fw, this.board());
@@ -453,7 +448,7 @@ class Memory {
       const start = ar.parts.find(q => !q.gap && shortName(q.name) === (m.area === 'RAM' ? 'dictionary' : 'kernel')) || ar.parts.find(q => !q.gap);
       return this.go('$' + hex(was !== undefined ? was : start.lo));
     }
-    if (m.map) return this.vscode.commands.executeCommand('forth.overview', 'Memory');
+    if (m.map) return this.vscode.commands.executeCommand('forth.overview', 'Map');
     if (m.back) {
       const b = this.back.pop();
       if (b) Object.assign(this, b);
@@ -463,10 +458,11 @@ class Memory {
     if (m.unpin !== undefined) { this.pins = this.pins.filter(a => a !== m.unpin); return this.draw(); }
     if (m.live !== undefined) { this.live = m.live; return this.draw(); }
     if (m.inspect) return this.vscode.commands.executeCommand('forth.inspect', m.inspect);
+    if (m.copy !== undefined) { await this.vscode.env.clipboard.writeText('$' + hex8(m.copy)); return; }
     if (m.edit !== undefined) {
       const v = evaluate(m.value, () => null, () => null);
       const src = this.source();
-      if (!src || !src.write) throw new Error('nothing to write to: connect the board');
+      if (!src || !src.write) throw new Error('not written: no target is connected');
       await src.write(m.edit, v);
       return this.draw();
     }
@@ -475,7 +471,7 @@ class Memory {
 
   // every second: the rows on screen again, when the board is idle and the panel shown
   async tick() {
-    if (!this.panel || !this.live || this.busy || this.editing || this.panel.visible === false) return;
+    if (!this.host || !this.host.shown() || !this.live || this.busy || this.editing) return;
     const src = this.source();
     if (!src || src.kind !== 'console') return;
     await this.draw({ quiet: true }).catch(() => {});
@@ -483,7 +479,7 @@ class Memory {
 
   // ---- drawing ----
   async draw({ quiet = false } = {}) {
-    if (!this.panel) return;
+    if (!this.host || !this.host.open()) return;
     // drawing already: draw again after it, and resolve when that one is done
     if (this.busy) { this.again = true; return this.waiting || (this.waiting = new Promise(res => { this.wake = res; })); }
     this.busy = true;
@@ -498,9 +494,9 @@ class Memory {
       const part = ar && ar.parts.find(q => this.target >= q.lo && this.target < q.hi);
       const noCode = !!(ar && (ar.name === 'Peripherals' || !part || part.gap || !CODE_PARTS.test(shortName(part.name))));
       if (noCode && this.lens === 'code') { this.lens = 'cells'; this.addr = null; }
-      const top = { map: mapHtml(board, ctx, this.target, this.forth), back: this.back.length > 0, lens: this.lens, live: this.live, text: this.text, nocode: noCode };
+      const top = { map: mapHtml(board, ctx, this.target), lens: this.lens, live: this.live, text: this.text, nocode: noCode };
       if (!src || src.kind === 'busy') {
-        this.post({ ...top, status: src ? src.status : 'not connected; no firmware image for this board', bad: !src, ...(src ? {} : { main: '', pins: '' }) });
+        this.post({ ...top, status: src ? src.status : 'not connected, and there is no firmware file for this board', bad: !src, ...(src ? {} : { main: '', pins: '', info: '' }) });
         return;
       }
       if (ctx.recs.length && src.kind !== 'image') await this.bodies(src, ctx, ctx.recs);
@@ -508,10 +504,10 @@ class Memory {
       const seen = new Map();
       const main = await this[LENS_FN[this.lens]](src, ctx, seen);
       const pins = await this.pinsHtml(src, ctx, seen);
+      const info = await this.infoHtml(src, ctx).catch(() => '');
       this.prev = new Map([...this.prev, ...seen]);
-      this.panel.title = `Memory · ${this.text}`;
       if (this.prev.size > 4000) this.prev = new Map(seen);
-      this.post({ ...top, status: src.status, main, pins, quiet });
+      this.post({ ...top, status: src.status, main, pins, info, quiet, read: Date.now() });
     } finally {
       this.busy = false;
       if (this.again) {
@@ -530,7 +526,7 @@ class Memory {
 
   cellRow(a, v, ctx, seen, { pinned = false } = {}) {
     const lab = v === undefined ? null : labelOf(v, ctx);
-    const own = ownerOf(a, ctx);
+    const reg = regionOf(this.board(), a), own0 = ownerOf(a, ctx), own = reg && own0 === shortName(reg) ? '' : own0;
     const chg = this.changed(a, v, seen) ? ' chg' : '';
     const hit = this.target !== null && a === this.target ? ' hit' : '';
     const val = v === undefined ? '<span class="meta">--------</span>' : `$${hex8(v)}`;
@@ -549,7 +545,7 @@ class Memory {
   // Forth: the dictionary as records
   async lensForth(src, ctx, seen) {
     const recs = ctx.recs;
-    if (!recs.length) return `<p class="meta">${src.kind === 'image' ? 'The firmware file has no words of yours: connect the board to see them.' : 'No words of yours on the board yet. Send a file or define one.'}</p>`;
+    if (!recs.length) return `<p class="meta">${src.kind === 'image' ? 'The firmware file does not hold the dictionary. Connect the target to show it.' : 'The dictionary is empty. Send a file, or define a word at the console.'}</p>`;
     // the page holding the target, else the newest words
     let at = this.target === null ? -1 : recs.findIndex(r => this.target >= r.h && this.target < r.hi);
     if (at < 0) at = recs.length - 1;
@@ -597,7 +593,7 @@ class Memory {
       const sep = h ? `<tr class="sep"><td colspan="6"><a data-inspect="${esc(h.name)}">${esc(h.name)}</a></td></tr>` : '';
       return sep + this.cellRow(a, vals[i], ctx, seen);
     }).join('');
-    return `<table><tr><th>Address</th><th>Value</th><th>Decimal</th><th>Points at</th><th>Here is</th><th></th></tr>${rows}</table>`;
+    return `<table><tr><th>Address</th><th>Value</th><th>Decimal</th><th>Points at</th><th>Symbol</th><th></th></tr>${rows}</table>`;
   }
 
   // Bytes: hex and ASCII
@@ -612,20 +608,51 @@ class Memory {
         const q = bs.slice(k, k + 4);
         const v = q.some(x => x === null || x === undefined) ? undefined : u32(q[0] | q[1] << 8 | q[2] << 16 | q[3] << 24);
         const chg = this.changed(a + k, v, seen) ? ' chg' : '';
-        cells.push(`<span class="${chg}">${q.map(b => (b === null || b === undefined ? '--' : b.toString(16).toUpperCase().padStart(2, '0'))).join(' ')}</span>`);
+        cells.push(`<span class="${chg}">${q.map((b, j) => `<i class="${partOf(a + k + j, ctx, this.target)}">${b === null || b === undefined ? '--' : b.toString(16).toUpperCase().padStart(2, '0')}</i>`).join(' ')}</span>`);
       }
       const asc = bs.map(b => (b !== null && b !== undefined && b >= 0x20 && b < 0x7F ? esc(String.fromCharCode(b)) : '<span class="meta">.</span>')).join('');
       const hit = this.target !== null && this.target >= a && this.target < a + 16 ? ' hit' : '';
-      rows.push(`<tr class="${hit}"><td class="a"><a data-goto="${a}" data-lens="cells">${hex8(a)}</a></td><td class="hx">${cells.join('  ')}</td><td class="asc">${asc}</td><td class="meta">${esc(ownerOf(a, ctx))}</td></tr>`);
+      const starts = ctx.recs.filter(r => r.h >= a && r.h < a + 16).map(r => `<a data-inspect="${esc(r.name)}">${esc(r.name)}</a>`).join(' ');
+      rows.push(`<tr class="${hit}"><td class="a"><a data-goto="${a}" data-lens="cells">${hex8(a)}</a></td><td class="hx">${cells.join('  ')}</td><td class="asc">${asc}</td><td class="f">${starts}</td></tr>`);
     }
-    return `<table><tr><th>Address</th><th>00 01 02 03  04 05 06 07  08 09 0A 0B  0C 0D 0E 0F</th><th>ASCII</th><th>Here is</th></tr>${rows.join('')}</table>`;
+    const coloured = ctx.recs.some(r => r.hi > this.addr && r.h < this.addr + BYTES);
+    const key = coloured ? '<div class="bkey meta"><span><i class="sw p-link"></i>link</span><span><i class="sw p-name"></i>length and name</span><span><i class="sw p-code"></i>code</span><span><i class="sw p-other"></i>other words</span></div>' : '';
+    return `${key}<table class="bytes"><tr><th>Address</th><th>00 01 02 03  04 05 06 07  08 09 0A 0B  0C 0D 0E 0F</th><th>ASCII</th><th>Word</th></tr>${rows.join('')}</table>`;
+  }
+
+  // The right-hand panel: what the address shown is, and the word it is in
+  async infoHtml(src, ctx) {
+    const a = this.target;
+    if (a === null) return '';
+    const board = this.board(), row = (k, v) => `<tr><td class="k">${k}</td><td>${v}</td></tr>`;
+    const out = [];
+    const reg = regionOf(board, a);
+    const m = MAPS[board], r = m && m.regions.find(([lo, hi]) => lo <= u32(a) && u32(a) < hi);
+    if (reg) out.push(row('region', esc(shortName(reg) === 'dictionary' ? 'user dictionary' : shortName(reg))));
+    if (r) out.push(row('offset', `<span class="mono">+$${(u32(a) - r[0]).toString(16).toUpperCase()}</span>`));
+    // the bytes at the address, read four ways
+    const dec = [];
+    if (src && src.kind !== 'busy') {
+      const raw = await src.read(u32(a & ~1), 4).catch(() => null);
+      if (raw && ![...raw].some(b => b === null || b === undefined)) {
+        const b = Buffer.from(raw), v = b.readUInt32LE(0) >>> 0;
+        dec.push(row('cell', `<span class="mono">$${hex8(v)}</span>`), row('signed', `<span class="mono">${(v | 0).toLocaleString('en-GB')}</span>`),
+          row('halfword', `<span class="mono">$${b.readUInt16LE(0).toString(16).toUpperCase().padStart(4, '0')}</span>`));
+        const ins = this.forth.board !== 'Host build' && CODE_AT(a, board, ctx) ? decode(b, u32(a & ~1))[0] : null;
+        if (ins) dec.push(row('Thumb-2', `<span class="mono ins">${esc(T.rename(ins[2]))}</span>`));
+      }
+    }
+    const w = ctx.recs.find(x => a >= x.h && a < x.hi);
+    if (w) out.push(row('in word', `<a data-inspect="${esc(w.name)}">${esc(w.name)}</a>, ${a >= w.lo ? `code +${a - w.lo}` : 'header'}`));
+    const acts = `<div class="bacts">${w ? `<button data-inspect="${esc(w.name)}">Inspect ${esc(w.name)}</button>` : ''}<button data-copy="${u32(a)}">Copy address</button></div>`;
+    return `<h4 class="mono">$${hex8(a)}</h4><table class="kv">${out.join('')}</table>${dec.length ? `<h3>Decode at cursor</h3><table class="kv">${dec.join('')}</table>` : ''}${acts}`;
   }
 
   // Code: Thumb disassembly with Forth names
   async lensCode(src, ctx) {
     const raw = await src.read(this.addr, CODE);
-    if ([...raw].some(b => b === null || b === undefined)) return '<p class="meta">Nothing known here to disassemble.</p>';
-    if (this.forth.board === 'Host build') return '<p class="meta">The host build runs token code, not Thumb-2: use Cells or Bytes.</p>';
+    if ([...raw].some(b => b === null || b === undefined)) return '<p class="meta">There is no known code at this address.</p>';
+    if (this.forth.board === 'Host build') return '<p class="meta">The host build compiles token code, not Thumb-2. Choose Cells or Bytes.</p>';
     const names = new Map(ctx.builtins);
     for (const r of ctx.recs) names.set(u32(r.lo + ctx.alias), r.name);
     const starts = new Map(ctx.recs.map(r => [u32(r.lo + ctx.alias), r.name]));
@@ -641,17 +668,31 @@ class Memory {
   }
 }
 
-// ---- the strip around the address shown (HTML) ----
+// The part of a dictionary word a byte is in, for the Bytes lens: its link (the
+// header's first cell), length and name, code of the word shown; another word's;
+// or none ('').
+function partOf(a, ctx, target) {
+  a = u32(a);
+  const w = ctx.recs.find(x => a >= x.h && a < x.hi);
+  if (!w) return '';
+  if (target !== null && target !== undefined && !(target >= w.h && target < w.hi)) return 'p-other';
+  if (a < w.h + 4) return 'p-link';
+  if (a < w.lo) return 'p-name';
+  return 'p-code';
+}
 
-function mapHtml(board, ctx, target, forth) {
+// Whether an address is in a region that holds code (the Code lens's test)
+function CODE_AT(a, board, ctx) {
+  const m = MAPS[board], r = m && m.regions.find(([lo, hi]) => lo <= u32(a) && u32(a) < hi);
+  if (ctx.recs.some(x => a >= x.lo && a < x.hi)) return true;
+  return !!(r && CODE_PARTS.test(shortName(r[2])));
+}
+
+// ---- above the rows: RAM / Flash / Registers, and the region of the address shown (HTML) ----
+
+function mapHtml(board, ctx, target) {
   const as = areas(board);
-  if (!as.length) return '<p class="meta">No memory map for this board.</p>';
-  const marks = [];
-  if (ctx.here !== null) marks.push({ a: ctx.here, name: 'HERE' });
-  const m = MAPS[board];
-  const top = m && Object.entries(m.cells).find(([, n]) => /^data stack: the top/.test(n));
-  if (top && forth && forth.stack) marks.push({ a: Number(top[0]) - 4 * forth.stack.items.length, name: 'data stack' });
-  if (target !== null && target !== undefined) marks.push({ a: target, name: 'shown', you: true });
+  if (!as.length) return '<p class="meta">There is no memory map for this board.</p>';
   const rg = regArea(board);
   const has = t => t !== null && t !== undefined;
   const inRegs = has(target) && rg && rg.parts.some(q => !q.gap && target >= q.lo && target < q.hi);
@@ -659,14 +700,16 @@ function mapHtml(board, ctx, target, forth) {
   const ORDER = { RAM: 0, Flash: 1, Peripherals: 2 };
   const tabs = [...as.filter(a => a.name !== 'Peripherals'), ...(rg ? [rg] : [])].sort((x, y) => (ORDER[x.name] ?? 9) - (ORDER[y.name] ?? 9));
   const sw = `<span class="tabs">${tabs.map(a => `<button data-area="${a.name}" class="${ar && ar.name === a.name ? 'on' : ''}">${a.name === 'Peripherals' ? 'Registers' : a.name}</button>`).join('')}</span>`;
-  const zoom = zoomHtml(as, target, marks, ctx, inRegs ? rg : null);
   const p = ar && ar.parts.find(q => target >= q.lo && target < q.hi);
   let where = '';
   if (p && inRegs) {
     const r = p.regs.find(x => x.addr === target) || p.regs.find(x => target >= x.addr && target < x.addr + 4);
-    where = `<div class="where meta"><span class="mono hi">$${hex8(target)}</span> ${r ? `<b>${esc(p.label)}.${esc(r.name)}</b>` : `<b>${esc(p.label)}</b> +${target - p.lo}`}</div>`;
-  } else if (p) where = `<div class="where meta"><span class="mono hi">$${hex8(target)}</span> <b>${esc(p.gap ? 'unused ' + ar.name : shortName(p.name))}</b> +${target - p.lo}</div>`;
-  return `<div class="strip"><div class="shead">${sw}<span class="meta">${zoom ? 'neighbourhood' : ''}</span><span class="grow"></span>${zoom ? '<span class="meta">not to scale</span>' : ''}</div>${zoom}${where}</div>`;
+    where = `<div class="where"><b>${esc(p.label)}${r ? '.' + esc(r.name) : ''}</b> <span class="meta mono">$${hex8(r ? r.addr : p.lo)}</span></div>`;
+  } else if (p) {
+    const name = p.gap ? 'unused ' + ar.name : shortName(p.name) === 'dictionary' ? 'user dictionary' : shortName(p.name);
+    where = `<div class="where"><b>${esc(name)}</b> <span class="meta"><span class="mono">$${hex8(p.lo)}</span> to <span class="mono">$${hex8(p.hi - 1)}</span> · ${size(p.hi - p.lo)}</span></div>`;
+  }
+  return `<div class="strip"><div class="shead">${sw}</div>${where}</div>`;
 }
 
 // The chip's registers as an area: one block per peripheral (from the SVD data),
@@ -686,32 +729,6 @@ function regArea(board) {
   return { name: 'Peripherals', lo: parts[0].lo, hi: parts[parts.length - 1].hi, parts };
 }
 
-// The close-up: the region holding the address shown and three either side, each
-// block named and sized inside it. Not to scale (a 4-byte cell beside 440 KB free
-// would vanish): widths grow with the log of the size. Markers sit in their block.
-function zoomHtml(as, target, marks, ctx, regs) {
-  if (target === null || target === undefined) return '';
-  const ar = regs || as.find(a => a.name !== 'Peripherals' && target >= a.lo && target < a.hi);
-  if (!ar) return '';
-  const i = ar.parts.findIndex(p => target >= p.lo && target < p.hi);
-  if (i < 0) return '';
-  const parts = ar.parts.slice(Math.max(0, i - 3), i + 4);
-  const segs = parts.map(p => {
-    const n = p.hi - p.lo;
-    const w = Math.max(3, Math.log2(Math.max(4, n)));
-    const inside = marks.filter(k => k.a >= p.lo && k.a < p.hi);
-    const ms = inside.map(k => `<b class="mk${k.you ? ' you' : ''}" style="left:${((100 * (k.a - p.lo)) / n).toFixed(2)}%" title="${esc(k.name)} $${hex8(k.a)}"></b>`).join('');
-    const names = inside.length ? `<em>▸ ${inside.map(k => esc(k.name)).join(' · ')}</em>` : '';
-    const cur = p === ar.parts[i] ? ' cur' : '';
-    // the dictionary fills from its start up to HERE
-    const used = ctx && p.name === 'RAM: the dictionary' && ctx.here !== null && ctx.here >= p.lo && ctx.here <= p.hi ? ctx.here - p.lo : null;
-    const fill = used === null ? '' : `<i style="width:${Math.max(1, (100 * used) / n).toFixed(2)}%"></i>`;
-    return `<div class="zseg ${p.gap ? 'gap' : p.kind || kindOf(p.name)}${cur}${used === null ? '' : ' fill'}" style="flex:${w.toFixed(2)} 0 0" data-goto="${p.lo}" title="${esc(p.name)} · $${hex8(p.lo)}–$${hex8(p.hi - 1)}${inside.map(k => ` · ${esc(k.name)} $${hex8(k.a)}`).join('')}">`
-      + `${fill}<span>${esc(p.gap ? 'unused' : p.label || shortName(p.name))}</span><small>${size(n)} · $${hex(p.lo)}${used === null ? '' : ' · ' + size(used) + ' used'}</small>${names}${ms}</div>`;
-  }).join('');
-  return `<div class="zbar">${segs}</div>`;
-}
-
 // A region's name in a word or two, for the legend (the full one is its tooltip).
 const SHORT = [
   [/^flash: boot/, 'boot'], [/^flash: the kernel/, 'kernel'], [/register table/, 'register table'],
@@ -729,11 +746,11 @@ function shortName(name) {
 }
 
 function kindOf(name) {
+  if (/register table|assembler block|drivers block|system block/.test(name)) return 'tab';   // the flash blocks: teal (first: the system block's name says SAVE)
   if (/dictionary|SAVE/.test(name)) return 'dict';
   if (/^RAM: free/.test(name)) return 'free';           // "free, then the return stack": free first
   if (/stack/.test(name)) return 'stack';
   if (/kernel|boot|vector/.test(name)) return 'kern';
-  if (/register table|assembler block|drivers block/.test(name)) return 'tab';
   if (/peripheral/.test(name)) return 'per';
   return 'other';
 }
@@ -742,124 +759,6 @@ function size(n) {
   if (n >= 1 << 20) return `${(n / (1 << 20)).toFixed(n % (1 << 20) ? 1 : 0)} MB`;
   if (n >= 1024) return `${(n / 1024).toFixed(n % 1024 ? 1 : 0)} KB`;
   return `${n} B`;
-}
-
-function pageHtml() {
-  const n = nonce();
-  return `<!doctype html><html><head><meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${n}';">
-<style>
-:root{--accent:#FDB022;--accent-soft:#FFD27A;--accent-bg:rgba(253,176,34,.16);--accent-sel:rgba(253,176,34,.32);
---kern:#4A6FA5;--dict:#B07A1E;--stack:#8E5BA8;--tab:#3E8E7E;--other:#6B5B95;--free:#B04A6E;
---card:var(--vscode-editorWidget-background);--line:var(--vscode-panel-border);--dim:var(--vscode-descriptionForeground)}
-body{margin:0;font-family:var(--vscode-font-family);font-size:13px;color:var(--vscode-foreground);background:var(--vscode-editor-background)}
-.meta{color:var(--dim)}.warn{color:var(--accent)}.bad{color:var(--vscode-errorForeground)}
-h3{font-size:12px;font-weight:600;margin:16px 0 8px;color:var(--vscode-foreground)}
-a{color:var(--accent);cursor:pointer;text-decoration:none}a:hover{color:var(--accent-soft)}a.weak{color:var(--dim)}
-.top{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
-.top::before{content:'Memory';color:var(--accent);font-weight:600;margin-right:10px}
-input{background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,var(--line));border-radius:4px;font-family:var(--vscode-editor-font-family);font-size:12px;padding:5px 8px}
-input:focus{outline:1px solid var(--accent)}
-input[type=checkbox]{accent-color:var(--accent)}
-#text{width:20em}
-button{font:inherit;background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);border:none;padding:5px 12px;cursor:pointer;border-radius:4px}
-button:hover{filter:brightness(1.15)}button:disabled{opacity:.4;cursor:default;filter:none}
-#go{background:var(--accent);color:#1E1E1E}
-.tabs{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
-.tabs button{background:none;color:var(--vscode-foreground);border-radius:0;border-left:1px solid var(--line)}
-.tabs button:first-child{border-left:none}
-.tabs button.on{background:var(--accent);color:#1E1E1E}
-#map,#status,#pins,#main{padding:0 16px}#map{padding-top:12px}.grow{flex-grow:1}.mono{font-family:var(--vscode-editor-font-family)}
-.strip{display:flex;flex-direction:column;gap:6px}.shead{display:flex;align-items:center;gap:12px;font-size:12px}.shead .tabs button{padding:3px 12px}
-.where{font-size:12px}.where b{color:var(--vscode-foreground);font-weight:500}.where .hi{color:var(--vscode-foreground)}
-.zseg.per{background:var(--tab);opacity:1}.zseg.fill{background:var(--accent-bg);color:var(--vscode-foreground)}.zseg.fill i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}.zseg.fill span,.zseg.fill small,.zseg.fill em{position:relative}
-.area{display:flex;align-items:center;gap:12px;margin:6px 0}.an{width:6.5em;font-size:12px;font-weight:600;color:var(--vscode-foreground)}
-.zbar{display:flex;height:48px;gap:2px}
-.zseg{position:relative;overflow:hidden;cursor:pointer;border-radius:3px;padding:6px 8px;display:flex;flex-direction:column;justify-content:center;min-width:0;color:#fff}
-.zseg span,.zseg small,.zseg em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.zseg span{font-weight:600;font-size:12px}.zseg small{font-size:11px;font-family:var(--vscode-editor-font-family);opacity:.85}
-.zseg.gap,.zseg.free{color:var(--dim)}
-.zseg.cur{outline:2px solid var(--accent);outline-offset:-2px}.zseg:hover{outline:1px solid var(--accent);outline-offset:-1px}
-.zbar .mk{top:0;bottom:0}
-.bar{flex:1;display:flex;height:24px;position:relative;background:var(--card);border-radius:4px;overflow:visible}
-.seg{height:100%;cursor:pointer;position:relative;border-right:1px solid var(--vscode-editor-background);overflow:hidden}.seg:hover{outline:1px solid var(--accent);outline-offset:-1px}
-.seg:first-child{border-radius:4px 0 0 4px}.seg:last-of-type{border-radius:0 4px 4px 0}
-.seg i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
-.gap{background:var(--card)}
-.kern,.sw.kern{background:var(--kern)}.dict,.sw.dict{background:var(--dict)}.seg.dict:has(i){background:var(--accent-bg)}
-.stack,.sw.stack{background:var(--stack)}.tab,.sw.tab{background:var(--tab)}
-.free{background:var(--card)}.sw.free{background:var(--free)}.per{background:var(--kern);opacity:.45}
-.other,.sw.other{background:var(--other)}
-.sw{display:inline-block;width:10px;height:10px;margin:0 6px 0 12px;vertical-align:-1px}
-.mk{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--vscode-foreground);font-size:0}.mk.you{background:var(--accent);width:3px}
-.zseg em{font-style:normal;font-size:11px}
-.legend{font-size:12px;margin:6px 0 4px calc(6.5em + 12px);line-height:1.9}
-.legend b{color:var(--vscode-foreground);font-weight:600}.legend a{color:var(--dim)}.legend a:hover{color:var(--vscode-foreground)}
-.budget .w1{background:var(--accent)}.budget .w2{background:var(--accent-soft)}.budget .dupw{background:var(--free)}
-.budget .free{background:var(--card)}
-.budget div{height:100%;cursor:pointer;border-right:1px solid var(--vscode-editor-background)}
-#status{margin:4px 0 10px;font-size:12px}#status.bad{color:var(--vscode-errorForeground)}
-#main>div.meta,#pins>div.meta{font-size:12px;margin-bottom:6px}
-table{border-collapse:collapse;font-family:var(--vscode-editor-font-family);font-size:12px;margin-bottom:16px}
-td,th{padding:4px 16px 4px 0;text-align:left;vertical-align:top;white-space:nowrap;line-height:18px}
-th{font-weight:500;font-family:var(--vscode-font-family);color:var(--dim);border-bottom:1px solid var(--line)}
-tr:hover td{background:var(--card)}
-td.a a{color:var(--dim)}td.a a:hover{color:var(--vscode-foreground)}td.f,td.f a{color:var(--accent-soft);font-weight:500}td.d{text-align:right}
-td.v,span.v{cursor:text}tr.hit td{background:var(--accent-sel);color:var(--vscode-foreground)}
-tr.sep td{padding-top:10px;font-weight:600;border-top:1px solid var(--line);font-family:var(--vscode-font-family)}
-td.pin a{opacity:0;text-decoration:none}tr:hover td.pin a{opacity:.8}
-.chg{animation:flash 1.6s ease-out}@keyframes flash{from{background:var(--accent);color:#1E1E1E}to{background:transparent}}
-.hx{letter-spacing:.02em}.asc{color:var(--dim)}
-</style></head><body>
-<div class="top">
-<button id="back" title="Back">◀</button>
-<input id="text" placeholder="HERE, a word, ' WORD, a register, $2000 ..." title="An address in Forth: HITS, ' BLINK, SIO.GPIO_OUT, HERE 64 -, $20002140">
-<button id="go">Go</button>
-<span class="tabs"><button data-lens="forth">Forth</button><button data-lens="cells">Cells</button><button data-lens="bytes">Bytes</button><button data-lens="code">Code</button></span>
-<button id="prev" title="Earlier">↑</button><button id="next" title="Later">↓</button>
-<label class="meta"><input type="checkbox" id="live"> live</label>
-<span class="grow"></span><a id="maplink" title="The whole map: the Overview's Memory tab">Map ↗</a>
-</div>
-<div id="map"></div>
-<div id="status" class="meta"></div>
-<div id="pins"></div><div id="main"></div>
-<script nonce="${n}">
-const vs=acquireVsCodeApi();const $=id=>document.getElementById(id);let editing=null;const last={};
-const send=m=>vs.postMessage(m);
-$('go').onclick=()=>send({go:$('text').value});
-$('text').onkeydown=e=>{if(e.key==='Enter')send({go:$('text').value});};
-$('back').onclick=()=>send({back:true});$('prev').onclick=()=>send({page:-1});$('next').onclick=()=>send({page:1});
-$('live').onchange=()=>send({live:$('live').checked});$('maplink').onclick=()=>send({map:true});
-document.addEventListener('click',e=>{
-  const t=e.target.closest('[data-area],[data-goto],[data-lens],[data-inspect],[data-pin],[data-unpin]');if(!t)return;
-  if(t.dataset.area)return send({area:t.dataset.area});
-  if(t.dataset.inspect!==undefined)return send({inspect:t.dataset.inspect});
-  if(t.dataset.pin!==undefined)return send({pin:+t.dataset.pin});
-  if(t.dataset.unpin!==undefined)return send({unpin:+t.dataset.unpin});
-  if(t.dataset.goto!==undefined){if(t.dataset.lens)send({lens:t.dataset.lens,quiet:true});return send({goto:+t.dataset.goto});}
-  if(t.dataset.lens)return send({lens:t.dataset.lens});
-});
-document.addEventListener('dblclick',e=>{
-  const t=e.target.closest('[data-edit]');if(!t||editing)return;
-  editing=t;const was=t.innerHTML;const i=document.createElement('input');i.value=t.textContent.trim().split(' ')[0];i.style.width='9em';
-  t.innerHTML='';t.appendChild(i);i.focus();i.select();
-  const done=ok=>{if(!editing)return;const v=i.value;editing=null;if(ok)send({edit:+t.dataset.edit,value:v});else t.innerHTML=was;};
-  i.onkeydown=k=>{if(k.key==='Enter')done(true);if(k.key==='Escape')done(false);};i.onblur=()=>done(false);
-});
-window.addEventListener('message',e=>{const m=e.data;
-  if(m.text!==undefined&&document.activeElement!==$('text'))$('text').value=m.text;
-  if(m.lens)document.querySelectorAll('.top .tabs button').forEach(b=>b.classList.toggle('on',b.dataset.lens===m.lens));
-  if(m.back!==undefined)$('back').disabled=!m.back;
-  if(m.nocode!==undefined)document.querySelectorAll('.top .tabs button').forEach(b=>{b.disabled=m.nocode&&b.dataset.lens==='code';b.title=b.disabled?'no code in this region':'';});
-  if(m.live!==undefined)$('live').checked=m.live;
-  const put=(id,h)=>{if(h!==undefined&&last[id]!==h){last[id]=h;$(id).innerHTML=h;}};
-  put('map',m.map);
-  if(m.status!==undefined){$('status').textContent=m.status;$('status').className=m.bad?'bad':'meta';}
-  if(editing)return;
-  put('pins',m.pins);put('main',m.main);
-});
-send({draw:true});
-</script></body></html>`;
 }
 
 module.exports = { Memory, mapHtml, shortName, kindOf, areas, regionOf, records, bodyOf, labelOf, ownerOf, evaluate, budget, imageReader, kernelCells };

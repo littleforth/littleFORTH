@@ -33,7 +33,7 @@ function showStatus() {
   const t = {
     off: ['$(debug-disconnect) Forth', 'Not connected. Click to connect.'],
     connecting: ['$(sync~spin) Forth', 'Connecting…'],
-    lost: ['$(warning) Forth', 'Connection lost; reconnecting when the port is back. Click for options.'],
+    lost: ['$(warning) Forth', 'The connection is lost. It is made again when the port returns. Click for options.'],
     busy: [`$(loading~spin) ${f.board || 'Forth'}`, 'Running. Click for options.'],
   }[f.state] || [`$(circle-filled) ${f.board || 'Forth'} · ${f.port}${f.dict ? ` · ${V.kb(f.dict.size - f.dict.used)} free` : ''}`, 'Connected. Click for options.'];
   status.text = t[0];
@@ -49,12 +49,12 @@ async function menu() {
     ...(c ? [{ label: '$(graph-line) Scope', cmd: 'forth.plot' }, { label: '$(flame) Profile…', cmd: 'forth.profile' }, { label: '$(debug-alt) Debug', cmd: 'forth.debug' },
       ...((BOARDS.get(forth.board) || {}).picture ? [{ label: '$(circuit-board) Pins', cmd: 'forth.boardPicture' }] : []),
       { label: '$(save) SAVE to flash', cmd: 'forth.save' }, { label: '$(debug-restart) Reset target', cmd: 'forth.reset' }] : []),
-    ...(boardName() === 'Pico 2' ? [{ label: '$(debug-step-over) Restart holding Escape (skip TURNKEY)', cmd: 'forth.restartEscape' },
-      { label: '$(shield) Restart in safe mode (skip the saved image)', cmd: 'forth.restartSafe' }] : []),
+    ...(boardName() === 'Pico 2' ? [{ label: '$(debug-step-over) Reset holding Escape (skip TURNKEY)', cmd: 'forth.restartEscape' },
+      { label: '$(shield) Reset in safe mode (skip the saved dictionary)', cmd: 'forth.restartSafe' }] : []),
     { label: '$(notebook) New notebook', cmd: 'forth.newNotebook' },
     { label: '$(zap) Flash firmware', cmd: 'forth.flash' },
   ];
-  const pick = await vscode.window.showQuickPick(items, { placeHolder: c ? `${forth.board || 'Board'} on ${forth.port}` : 'Forth: not connected' });
+  const pick = await vscode.window.showQuickPick(items, { placeHolder: c ? `${forth.board || 'Target'} on ${forth.port}` : 'Forth: not connected' });
   if (pick) vscode.commands.executeCommand(pick.cmd);
 }
 
@@ -77,18 +77,18 @@ async function connect() {
   const ok = await vscode.window.withProgress({ location: vscode.ProgressLocation.Window, title: 'Forth: connecting' },
     () => forth.connect(spec, p.baud || 115200));
   if (!ok) {
-    const pick = await vscode.window.showWarningMessage('Forth: no response on any serial port.', 'Flash firmware', 'Choose port', 'Work without a board');
+    const pick = await vscode.window.showWarningMessage('No target answered on any serial port.', 'Flash firmware', 'Choose port', 'Work without a target');
     if (pick === 'Flash firmware') return flash();
     if (pick === 'Choose port') return choosePort();
-    if (pick === 'Work without a board') return forth.connect('wasm');
+    if (pick === 'Work without a target') return forth.connect('wasm');
   }
   return ok;
 }
 
 async function choosePort() {
   let list = [];
-  try { list = await F.ports(boardName()); } catch (e) { vscode.window.showErrorMessage(`Forth: can't list serial ports: ${e.message}`); return false; }
-  if (!list.length) { vscode.window.showErrorMessage('Forth: no serial ports found.'); return false; }
+  try { list = await F.ports(boardName()); } catch (e) { vscode.window.showErrorMessage(`The serial ports cannot be listed: ${e.message}`); return false; }
+  if (!list.length) { vscode.window.showErrorMessage('No serial port was found.'); return false; }
   const pick = await vscode.window.showQuickPick(list.map(x => ({ label: x.path, description: x.label })), { placeHolder: 'Serial port' });
   return pick ? forth.connect(pick.label, project().baud || 115200) : false;
 }
@@ -149,7 +149,7 @@ async function sendLines(lines, title, byWord) {
 async function sendFile(uri) {
   const ed = vscode.window.activeTextEditor;
   const doc = uri && uri.fsPath ? await vscode.workspace.openTextDocument(uri) : ed && ed.document;
-  if (!doc || doc.languageId !== 'forth') { vscode.window.showWarningMessage('Forth: open a Forth file to send'); return; }
+  if (!doc || doc.languageId !== 'forth') { vscode.window.showWarningMessage('No Forth file is open. Open the file to send.'); return; }
   if (!(await ensure())) return;
   const ctx = { stack: [], seen: new Set(), skipped: [], files: [], firmware: (BOARDS.get(boardName()) || {}).inFirmware || [] };
   let lines;
@@ -227,7 +227,7 @@ async function save() {
   const drv = (BOARDS.get(forth.board) || {}).flashDriver;   // SAVE in Forth
   if (drv && !forth.words.includes('SAVE') && !forth.blockWords.includes('SAVE')) {
     const f = roots().map(d => path.join(d, drv)).find(p => fs.existsSync(p));
-    if (!f) { vscode.window.showErrorMessage(`Forth: SAVE is in ${drv} (lib/${BOARDS.chipOf(forth.board)}/drivers): add that folder to libraries in forth.json`); return; }
+    if (!f) { vscode.window.showErrorMessage(`SAVE is in ${drv}, in lib/${BOARDS.chipOf(forth.board)}/drivers. Add that folder to "libraries" in forth.json.`); return; }
     const r = await sendFile(vscode.Uri.file(f));
     if (!r || r.error) return;
   }
@@ -242,7 +242,7 @@ async function save() {
 // otherwise REBOOT on the console.
 async function reset() {
   if (boardName() === 'Pico 2' && findOpenocd()) {
-    if (vscode.debug.activeDebugSession) { vscode.window.showErrorMessage('Forth: Reset Target needs the Debug Probe: end the debug session first'); return; }
+    if (vscode.debug.activeDebugSession) { vscode.window.showErrorMessage('End the debug session. Reset Target needs the Debug Probe.'); return; }
     return restartEscape('plain');
   }
   if (!forth.connected) return;
@@ -251,10 +251,10 @@ async function reset() {
   try { await forth.run('REBOOT'); } catch { /* the board restarts mid-line */ }
 }
 
-// Restart holding Escape: the board is reset through the Debug Probe (OpenOCD) while
+// Reset holding Escape: the board is reset through the Debug Probe (OpenOCD) while
 // Escape is sent on the console, so the boot loader skips the TURNKEY word (a word
 // that hangs is recovered this way). Without OpenOCD the user presses reset.
-// Restart in safe mode: the boot loader skips the saved image (it stays in flash)
+// Reset in safe mode: the boot loader skips the saved dictionary (it stays in flash)
 // and the dictionary starts empty. The request is $5AFEB007 in WATCHDOG.SCRATCH0
 // (board/pico2.c; the boot ROM uses SCRATCH2 to 7 only). Through the Debug Probe it
 // is written after the reset, with the CPU halted, so a word that never returns
@@ -262,23 +262,23 @@ async function reset() {
 const SAFE_REQ = 0x5AFEB007, WDOG_SCRATCH0 = 0x400D800C;
 async function restartSafe() { return restartEscape('safe'); }
 
-// mode: 'escape' (skip TURNKEY), 'safe' (skip the saved image), 'plain' (Reset Target)
+// mode: 'escape' (skip TURNKEY), 'safe' (skip the saved dictionary), 'plain' (Reset Target)
 async function restartEscape(mode = 'escape') {
   const safe = mode === 'safe', plain = mode === 'plain';
   require('./probe').release();          // its OpenOCD needs the probe
   const board = boardName();
-  const what = safe ? 'Restart in safe mode' : plain ? 'Reset' : 'Restart holding Escape';
-  if (board && board !== 'Pico 2') { vscode.window.showErrorMessage(`Forth: ${what} is for the Pico 2`); return; }
+  const what = safe ? 'Reset in safe mode' : plain ? 'Reset' : 'Reset holding Escape';
+  if (board && board !== 'Pico 2') { vscode.window.showErrorMessage(`${what} is available on the Pico 2 only.`); return; }
   if (safe && forth.connected && !findOpenocd()) {
     con.show(true);
-    con.out('\x1b[2mrestart in safe mode (console)\x1b[0m\n');
+    con.out('\x1b[2mreset in safe mode (console)\x1b[0m\n');
     try { await forth.run(`$${SAFE_REQ.toString(16)} $${WDOG_SCRATCH0.toString(16)} ! REBOOT`); } catch { /* the board restarts mid-line */ }
     return;
   }
   let port = forth.spec && forth.spec !== 'wasm' && !/^(run|tcp):/.test(forth.spec) ? forth.spec : forth.preferred;
   if (forth.connected) await forth.disconnect();
   if (!port) port = (await forth.candidates())[0];
-  if (!port) { vscode.window.showErrorMessage('Forth: no serial port for the board'); return; }
+  if (!port) { vscode.window.showErrorMessage('No serial port was found for the target.'); return; }
   con.show(true);
   con.out(`\x1b[2m${what.toLowerCase()} (${port})\x1b[0m\n`);
   const oc = findOpenocd();
@@ -305,20 +305,20 @@ async function restartEscape(mode = 'escape') {
       }
     } else {
       if (safe) {
-        con.out('\x1b[31mOpenOCD not found, and the console is not connected: type REBOOT-SAFE, or install OpenOCD\x1b[0m\n');
+        con.out('\x1b[31mOpenOCD was not found, and the console is not connected. Connect the console, or install OpenOCD.\x1b[0m\n');
         try { await t.close(); } catch { /* gone */ }
         return;
       }
-      vscode.window.showInformationMessage('Forth: press the reset button on the board now (Escape is being sent)');
+      vscode.window.showInformationMessage('Press the reset button on the board now. Escape is being sent.');
       ok = await Promise.race([banner, new Promise(res => setTimeout(() => res(false), 30000))]);
     }
   } catch (e) { con.out(`\x1b[31m${e.message}\x1b[0m\n`); }
   if (esc) clearInterval(esc);
   await new Promise(r => setTimeout(r, 300));
   try { await t.close(); } catch { /* gone */ }
-  if (!ok) { con.out('\x1b[31mno banner: the board did not restart\x1b[0m\n'); return; }
+  if (!ok) { con.out('\x1b[31mthe target did not print its banner: it was not reset\x1b[0m\n'); return; }
   const text = seen.replace(/\u0000|\x1b|\r/g, '').split('\n').filter(l => l.trim()).join('\n');
-  con.out(`\x1b[33m▸ the board restarted${safe ? '; safe mode: the saved image was skipped' : plain ? '' : '; the TURNKEY word was skipped'}\x1b[0m\n${text}\n`);
+  con.out(`\x1b[33m▸ the target was reset${safe ? '; safe mode: the saved dictionary was skipped' : plain ? '' : '; the TURNKEY word was skipped'}\x1b[0m\n${text}\n`);
   await new Promise(r => setTimeout(r, 1000));          // the relay lets go of the port
   await forth.connect(port, project().baud || 115200);
 }
@@ -346,7 +346,7 @@ async function flash() {
   if (!board) return;
   forth.board = forth.board || board;
   const fw = firmware(board);
-  if (!fw) { vscode.window.showErrorMessage(`Forth: no firmware for the ${board}`); return; }
+  if (!fw) { vscode.window.showErrorMessage(`There is no firmware for the ${board}.`); return; }
   const oc = findOpenocd();
   let how;
   try { how = BOARDS.get(board).flash(fw, { F, openocd: oc && openocdArgs(board, oc) }); }
@@ -354,7 +354,7 @@ async function flash() {
   const was = forth.connected;
   if (was) await forth.disconnect();
   try {
-    const msg = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Forth: flashing the ${board}` }, how);
+    const msg = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: `Flashing the ${board}` }, how);
     con.out(`\x1b[32m▸ ${msg}\x1b[0m\n\x1b[2m  from ${fw} (${new Date(fs.statSync(fw).mtimeMs).toLocaleString()})\x1b[0m\n`);
   } catch (e) {
     vscode.window.showErrorMessage(`Forth: ${e.message}`);
@@ -406,13 +406,15 @@ function activate(context) {
     try {
       const f = await vscode.window.withProgress({ location: vscode.ProgressLocation.Notification, title: 'Forth: OpenOCD' },
         p => installOpenocd(m => p.report({ message: m })));
-      const linux = process.platform === 'linux' ? ' Linux: needs libusb-1.0 and libhidapi, and a udev rule for the probe.' : '';
-      vscode.window.showInformationMessage(`Forth: ${f.version}, installed at ${path.dirname(f.exe)}.${linux}`);
-    } catch (e) { vscode.window.showErrorMessage(`Forth: OpenOCD install: ${e.message}`); }
+      const linux = process.platform === 'linux' ? ' On Linux, install libusb-1.0 and libhidapi, and add a udev rule for the Debug Probe.' : '';
+      vscode.window.showInformationMessage(`${f.version} is installed in ${path.dirname(f.exe)}.${linux}`);
+    } catch (e) { vscode.window.showErrorMessage(`OpenOCD was not installed: ${e.message}`); }
   });
   cmd('forth.noBoard', async () => { if (forth.connected) await forth.disconnect(); con.show(true); return forth.connect('wasm'); });
   cmd('forth.console', () => con.show());
   cmd('forth.sendFile', sendFile);
+  require('./examples').register(vscode, context, sendFile);
+  require('./docs').register(vscode, context);
   cmd('forth.sendLine', sendLine);
   cmd('forth.stop', () => forth.interrupt());
   cmd('forth.save', save);
@@ -420,13 +422,11 @@ function activate(context) {
   cmd('forth.restartEscape', () => restartEscape('escape'));
   cmd('forth.restartSafe', restartSafe);
   cmd('forth.flash', flash);
-  const inspector = new (require('./inspector').Inspector)(vscode, forth, lang);
-  // a word opens in the Overview's Inspect tab; a register in the inspector (bit fields, live, editable)
+  // a word or a register: the Overview's Inspect tab
   const inspect = async name => {
     if (!name) { name = await vscode.window.showInputBox({ prompt: 'Inspect a word or register' }); if (!name) return; }
     name = String(name).trim();
-    if (lang.index().classify(name).kind === 'register') return inspector.open(name);
-    return overview.open('Inspect', name.toUpperCase());
+    return overview.open('Inspect', lang.index().classify(name).kind === 'register' ? name : name.toUpperCase());
   };
   cmd('forth.inspect', x => inspect(x && x.word ? x.word : x));
   cmd('forth.boardPicture', () => overview.open('Pins', null, 'Board'));
@@ -440,6 +440,28 @@ function activate(context) {
   cmd('forth.overview', tab => overview.open(tab));
   const stopped = memory.stopped.bind(memory);
   memory.stopped = async () => { await stopped(); overview.draw(); };
+  // the datasheet opens as a tab beside the Overview when that is open
+  const sheet = new (require('./datasheet').Datasheet)(vscode, () => overview.panel && overview.panel.viewColumn);
+  cmd('forth.datasheet', x => sheet.open(typeof x === 'string' || typeof x === 'number' ? x : undefined));
+  // the Armv8-M manual, at a section (a link on an instruction's Inspect page)
+  const manual = new (require('./datasheet').Manual)(vscode, () => overview.panel && overview.panel.viewColumn,
+    context.globalStorageUri ? path.join(context.globalStorageUri.fsPath, 'arm') : null, require('./openocd').download);
+  cmd('forth.armManual', x => manual.open(typeof x === 'string' ? x : undefined));
+  // forth.inDatasheet: the name at the cursor is in the datasheet, for the editor's menu
+  let inSheet = null;
+  const atCursor = () => {
+    const ed = vscode.window.activeTextEditor;
+    const t = ed && ed.document.languageId === 'forth' && ed.selection ? lang.tokenAt(ed.document, ed.selection.active) : null;
+    const on = !!(t && require('./datasheet').find(t.text));
+    if (on !== inSheet) { inSheet = on; vscode.commands.executeCommand('setContext', 'forth.inDatasheet', on); }
+  };
+  context.subscriptions.push(vscode.window.onDidChangeTextEditorSelection(atCursor), vscode.window.onDidChangeActiveTextEditor(atCursor));
+  atCursor();
+  cmd('forth.datasheetAtCursor', () => {
+    const ed = vscode.window.activeTextEditor;
+    const t = ed && lang.tokenAt(ed.document, ed.selection.active);
+    return sheet.open(t ? t.text : undefined);
+  });
   const scope = new (require('./scope').Scope)(vscode, forth, lang);
   cmd('forth.plot', x => scope.open(x && x.word ? x.word : typeof x === 'string' ? x : undefined));
   cmd('forth.plotAtCursor', () => {

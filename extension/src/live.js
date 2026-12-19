@@ -30,6 +30,27 @@ async function readRegisters(link, board, regs) {
   return out;
 }
 
+// One register, for the register page: {value} or {why}, the one reason it was not
+// read. init: a word that takes the peripheral out of reset (ADC.INIT), if known.
+async function readRegister(link, board, r, init) {
+  const d = PD.load(board);
+  const p = d && d.byName.get(r.periph);
+  const info = p && p.regs.find(x => x.name === r.name);
+  if (info && info.changesOnRead) return { why: 'not read: reading this register changes it' };
+  if (info && info.access === 'w') return { why: 'not read: write-only' };
+  try {
+    const held = d && d.resets.get(r.periph);
+    if (held) {
+      const resets = (await B.readCells(link, [held.addr]))[0];
+      if ((resets >>> held.bit) & 1)
+        return { why: `not read: ${r.periph} is held in reset (RESETS.RESET bit ${held.bit})${init ? `; ${init} takes it out of reset` : ''}` };
+    }
+    return { value: (await B.readCells(link, [r.addr >>> 0]))[0] };
+  } catch (e) {
+    return { why: `not read: the target did not answer${e && e.message ? ` (${e.message})` : ''}` };
+  }
+}
+
 // VARIABLEs' values: Map NAME -> value
 async function readVariables(link, names) {
   const out = new Map();
@@ -115,4 +136,4 @@ function register(vscode, context, forth, lang) {
   return { tick };
 }
 
-module.exports = { register, readRegisters, readVariables };
+module.exports = { register, readRegisters, readRegister, readVariables };

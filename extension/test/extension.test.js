@@ -81,12 +81,14 @@ test('console: prompt with the stack, lines run, errors shown', { skip }, async 
     vscode.window.visibleTextEditors = [];
     // memory: COUNTER as a record with its value; the cells lens labels it; a cell edited
     await stub.commands['forth.memory']('COUNTER');
-    const mp = stub.panels[stub.panels.length - 1];
+    // it draws into the Overview's Memory tab: its messages are wrapped as {mem}
+    const mvp = stub.panels.find(p => p.id === "forth.overview");
+    const mp = { get posts() { return mvp.posts.filter(m => m.mem).map(m => m.mem); }, click: m => mvp.click({ mem: m }) };
     const lastMain = () => [...mp.posts].reverse().find(m => m.main !== undefined);
     await until(() => lastMain() && /COUNTER/.test(lastMain().main));
     assert.match(lastMain().main, /VARIABLE[^]*>42 </);
     assert.match(lastMain().status, /via console/);
-    assert.ok(mp.posts.some(m => /RAM|No memory map/.test(m.map || '')), 'the map (the host build has none)');
+    assert.ok(mp.posts.some(m => /RAM|no memory map/.test(m.map || '')), 'the map (the host build has none)');
     await mp.click({ lens: 'cells' });
     await until(() => /Points at/.test(lastMain().main));
     const body = Number(/<tr class=" hit"><td class="a"><a data-goto="(\d+)"/.exec(lastMain().main)[1]);
@@ -99,7 +101,6 @@ test('console: prompt with the stack, lines run, errors shown', { skip }, async 
     await until(() => /HERE/.test(mp.posts[mp.posts.length - 1].text || ''));
     await mp.click({ go: 'NOPE' });
     assert.ok(mp.posts.some(m => m.bad && /NOPE: not a word/.test(m.status)));
-    mp.dispose();
     // a word opens in the Overview's Inspect tab, not a panel of its own
     await stub.commands['forth.inspect']('counter');
     const ov = stub.panels.find(p => p.id === 'forth.overview');

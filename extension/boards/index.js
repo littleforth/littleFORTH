@@ -22,7 +22,18 @@ for (const b of list) {
   if (fs.existsSync(f)) maps[b.name] = JSON.parse(fs.readFileSync(f, 'utf8'));
 }
 
+// SAVE and EMPTY are in the kernel on some boards; on a board with a flash driver
+// or with them in Forth (the Pico 2: save.fth, in its system block)
+// they are not.
+function inKernel(name, board, builtins) {
+  const v = builtins[name];
+  if (!v) return false;
+  const b = board && get(board);
+  return !(v[4] && b && (b.flashDriver || b.saveInForth));
+}
+
 module.exports = {
+  inKernel,
   list,
   get,
   maps,

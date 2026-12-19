@@ -7,6 +7,9 @@
    (Forth on the BBC Microcomputer): no chatty words ("simply", "just",
    "easy", "you'll", "let's", ...) and no exclamation marks.
 
+3. No header: no date or author line under the title, and no "About this
+   document". A document opens on its subject.
+
 Fenced code and inline code are not checked. Exit 1 on any finding.
 Clipped, telegraphic sentences cannot be found by a pattern: that rule is
 checked by the proofread before a release (tools/docreview.py).
@@ -16,7 +19,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 # the user documentation: one copy each, published by release/export.py
-FILES = ['README.md', 'CONTRIBUTING.md', 'extension/README.md', 'dist/README.md', 'lib/rp2350/drivers/README.md'] + \
+FILES = ['README.md', 'CONTRIBUTING.md', 'extension/README.md', 'dist/README.md', 'lib/rp2350/drivers/README.md',
+         'lib/rp2350/system/README.md'] + \
     sorted(str(p.relative_to(ROOT)).replace('\\', '/') for p in (ROOT / 'docs').glob('*.md'))
 
 RULES = [
@@ -27,6 +31,11 @@ RULES = [
     # commentary about the document or the product, which the BBC manual never has
     ('commentary', re.compile(r"\b(welcome|takes you|lets you|every feature|from nothing|of your own|"
                               r"really|powerful|particularly|straight away|this guide)\b", re.I)),
+    ('commentary', re.compile(r"\babout this (document|manual|page)\b|"
+                              r"\bthis (document|manual|page) (applies|describes|explains|covers|gives|shows)\b", re.I)),
+    # no date or author line: git has the dates, LICENSE the authors
+    ('header', re.compile(r"littleFORTH contributors|"
+                          r"^\W*(\d{1,2} )?(Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.? (\d{1,2}, )?20\d\d\b")),
     # Markdown has no a), b) lists: such lines run into one paragraph. Use 1. or -
     ('list', re.compile(r"^\s*[a-h]\) ")),
     ('register', re.compile(r"[a-z]!(\s|$)")),          # lower case only: Forth words such as IRQ! are upper case

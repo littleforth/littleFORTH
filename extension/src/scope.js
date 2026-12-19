@@ -4,9 +4,8 @@
 // is idle; the page keeps the last minute and draws it.
 'use strict';
 const PD = require('./periphdata');
-const { esc, nonce } = require('./views');
+const { esc, nonce, palette } = require('./views');
 
-const COLORS = ['#f5c542', '#4fc1ff', '#ff6b8b', '#7bd88f', '#c792ea', '#ff9e64'];
 
 // What to read for a name: {phrase, label, mask, shift} or {error}
 function resolve(text, ix, board) {
@@ -14,7 +13,7 @@ function resolve(text, ix, board) {
   const c = ix.classify(t);
   if (c.kind === 'register') {
     const d = PD.load(board), p = d && d.byName.get(c.periph.name), r = p && p.regs.find(x => x.name === c.reg.name);
-    if (r && r.changesOnRead) return { error: `${t} has read side effects: not plotted` };
+    if (r && r.changesOnRead) return { error: `${t} is not plotted: reading it changes it` };
     return { phrase: `${t} @`, label: t.toUpperCase() };
   }
   // REG.FIELD: PERIPH.REG.FIELD
@@ -26,7 +25,7 @@ function resolve(text, ix, board) {
     const r = p && p.regs.find(x => x.name === cr.reg.name);
     const f = r && r.fields.find(x => x.name.toUpperCase() === m[2].toUpperCase());
     if (f) {
-      if (r.changesOnRead) return { error: `${m[1]} has read side effects` };
+      if (r.changesOnRead) return { error: `reading ${m[1]} changes it` };
       return { phrase: `${m[1]} @`, label: t.toUpperCase(), shift: f.lsb, mask: f.width >= 32 ? 0xFFFFFFFF : (1 << f.width) - 1 };
     }
   }
@@ -39,6 +38,7 @@ function pageHtml() {
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${n}';">
 <style>
+${palette()}
 html,body{height:100%;margin:0}body{display:flex;flex-direction:column;font-family:var(--vscode-font-family);color:var(--vscode-foreground);background:var(--vscode-editor-background)}
 .bar{display:flex;gap:8px;align-items:center;padding:8px 12px;flex-wrap:wrap;border-bottom:1px solid var(--vscode-widget-border,transparent)}
 input{background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,transparent);padding:3px 6px;font-family:var(--vscode-editor-font-family);width:18em}
@@ -53,7 +53,10 @@ canvas{flex:1;width:100%;min-height:200px}
 <div class="bar" id="traces"></div>
 <canvas id="c"></canvas>
 <script nonce="${n}">
-const vs=acquireVsCodeApi(),C=${JSON.stringify(COLORS)};
+const vs=acquireVsCodeApi(),C=[];
+// trace colours: the palette's, read again when the theme changes
+const pal=()=>{const s=getComputedStyle(document.body);C.length=0;for(let i=1;i<=6;i++)C.push(s.getPropertyValue('--m-trace-'+i).trim());};pal();
+new MutationObserver(()=>{pal();if(typeof chips==='function')chips();}).observe(document.body,{attributes:true,attributeFilter:['class']});
 let traces=[],data=[],paused=false,span=20000,count=0,t0=Date.now();
 const $=id=>document.getElementById(id);
 $('go').onclick=()=>{const v=$('add').value.trim();if(v){vs.postMessage({add:v});$('add').value='';}};
@@ -64,6 +67,7 @@ function chips(){$('traces').innerHTML=traces.map((t,i)=>'<span class="tr"><i st
 window.addEventListener('message',e=>{const m=e.data;
  if(m.traces){traces=m.traces;data=[];chips();}
  if(m.err!==undefined)$('err').textContent=m.err;
+ if(m.pause){paused=true;$('pause').textContent='Run';}
  if(m.s&&!paused){data.push(m.s);count++;const cut=m.s.t-60000;while(data.length&&data[0].t<cut)data.shift();
   m.s.v.forEach((v,i)=>{const e=$('v'+i);if(e)e.textContent=v===null?'?':v;});}});
 setInterval(()=>{const s=(Date.now()-t0)/1000;if(s>1){$('rate').textContent=(count/s).toFixed(0)+' samples/s';count=0;t0=Date.now();}},1000);
@@ -72,7 +76,7 @@ function draw(){const w=cv.clientWidth,h=cv.clientHeight,dpr=devicePixelRatio||1
  if(cv.width!==w*dpr||cv.height!==h*dpr){cv.width=w*dpr;cv.height=h*dpr;}g.setTransform(dpr,0,0,dpr,0,0);
  const st=getComputedStyle(document.body),fg=st.color;g.clearRect(0,0,w,h);
  const L=56,R=12,T=12,Bm=24,pw=w-L-R,ph=h-T-Bm;
- if(!data.length||!traces.length){g.fillStyle=fg;g.globalAlpha=.5;g.font='13px sans-serif';g.fillText(traces.length?'waiting for target…':'Nothing plotted.',L,T+20);g.globalAlpha=1;requestAnimationFrame(draw);return;}
+ if(!data.length||!traces.length){g.fillStyle=fg;g.globalAlpha=.5;g.font='13px sans-serif';g.fillText(traces.length?'waiting for the target…':'Nothing plotted.',L,T+20);g.globalAlpha=1;requestAnimationFrame(draw);return;}
  const tEnd=data[data.length-1].t,tStart=tEnd-span;
  let lo=Infinity,hi=-Infinity;for(const s of data)if(s.t>=tStart)for(const v of s.v)if(v!==null){if(v<lo)lo=v;if(v>hi)hi=v;}
  if(lo===Infinity){lo=0;hi=1;}if(lo===hi){lo-=1;hi+=1;}const pad=(hi-lo)*.08;lo-=pad;hi+=pad;
@@ -89,6 +93,19 @@ let last=[];function prev(s,i){const k=data.indexOf(s);for(let j=k-1;j>=0;j--)if
 requestAnimationFrame(draw);
 vs.postMessage({ready:true});
 </script></body></html>`;
+}
+
+// Names close to w: those ending in .W or containing it, shortest first; at most 3
+function closeNames(w, names) {
+  const u = w.toUpperCase(), seen = new Set(), out = [];
+  const score = n => n.endsWith('.' + u) ? 0 : n.startsWith(u) ? 1 : 2;
+  for (const n0 of names) {
+    if (!n0) continue;
+    const n = String(n0).toUpperCase();
+    if (n === u || seen.has(n) || !n.includes(u)) continue;
+    seen.add(n); out.push(n);
+  }
+  return out.sort((a, b) => score(a) - score(b) || a.length - b.length).slice(0, 3);
 }
 
 class Scope {
@@ -131,6 +148,29 @@ class Scope {
     };
     loop();
   }
+  // A phrase failed. An undefined word: its trace is taken off (it would fail
+  // every sample), with the names that contain it; anything else: the error.
+  failed(tr, r) {
+    const B = require('./board');
+    const m = /(\S+) \?-13\s*$/.exec(r.text.trim());
+    if (r.error === -13 && m) {
+      const w = m[1];
+      const bad = tr.find(t => t.phrase.toUpperCase().split(/\s+/).includes(w.toUpperCase()));
+      if (bad) { this.traces.splice(this.traces.indexOf(bad), 1); this.post({ traces: this.traces }); }
+      const f = this.forth, names = [...(f.words || []), ...(f.blockWords || []).map(x => typeof x === 'string' ? x : x.name), ...Object.keys(require('../data/builtins.json'))];
+      const near = closeNames(w, names);
+      this.post({ err: `${w}: no such word (-13)${bad ? `; "${bad.label}" taken off` : ''}${near.length ? `. Did you mean ${near.join(', ')}?` : ''}` });
+      return;
+    }
+    this.pause(`${tr.map(t => t.label).join(', ')}: ${r.error === -2 && r.text.trim() ? r.text.trim().split('\n').pop().replace(/\s*\?-?\d+\s*$/, '') : B.throwText(r.error)} (${r.error}); the Scope is paused`);
+  }
+
+  // Stops sampling, so that a phrase which fails or never returns is not run again
+  pause(why) {
+    this.paused = true;
+    this.post({ pause: true, err: why });
+  }
+
   // one line reads every trace: HEX a U. b U. #10 BASE !
   async sample() {
     const f = this.forth;
@@ -140,7 +180,7 @@ class Scope {
       // the base is put back from what the board last said, so nothing of ours is on
       // the stack while the phrases run (DEPTH reads true)
       const r = await f.link.exchange(`HEX ${tr.map(t => `${t.phrase} U.`).join(' ')} #${f.stack.base || 10} BASE !`, 2000);
-      if (r.error !== null) { this.post({ err: `${tr.map(t => t.label).join(', ')}: ${r.text.trim()}` }); return; }
+      if (r.error !== null) { this.failed(tr, r); return; }
       const t = r.text.trim().split(/\s+/).slice(-tr.length);
       const v = tr.map((x, i) => {
         let n = parseInt(t[i], 16);
@@ -149,8 +189,13 @@ class Scope {
         return n | 0;
       });
       this.post({ s: { t: Date.now(), v } });
-    } catch { /* busy or gone */ }
+    } catch (e) {
+      // no reply in 2 s: a phrase is still running (a loop that never ends, such as a
+      // wait on a peripheral that is not set up). Sampling again would only queue
+      // behind it, and on a reconnect would run it again.
+      if (e instanceof require('./link').Timeout) this.pause(`no reply to the sample (${tr.map(t => t.label).join(', ')}): a phrase is still running, and the Scope is paused. Reset the target, then click Run.`);
+    }
   }
 }
 
-module.exports = { Scope, resolve, pageHtml };
+module.exports = { Scope, resolve, pageHtml, closeNames };

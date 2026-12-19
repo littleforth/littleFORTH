@@ -79,7 +79,7 @@ const run = (cmd, args) => new Promise((resolve, reject) =>
 // Download, check, unpack into storeDir, check it runs. -> {exe, scripts, version}
 async function installOpenocd(progress = () => {}) {
   const a = asset();
-  if (!a) throw new Error(`no OpenOCD build for ${process.platform}-${process.arch}: install OpenOCD with RP2350 support and put it on PATH`);
+  if (!a) throw new Error(`there is no OpenOCD build for ${process.platform}-${process.arch}. Install an OpenOCD that supports the RP2350, and add it to the PATH`);
   if (!storeDir) throw new Error('no storage folder');
   const [name, sha] = a;
   fs.mkdirSync(path.dirname(storeDir), { recursive: true });
@@ -108,8 +108,8 @@ async function installOpenocd(progress = () => {}) {
 
 // When OpenOCD is missing: offer the install (does not wait for the answer)
 function offerInstall(vscode) {
-  vscode.window.showWarningMessage('OpenOCD not found (debugger, profiler, SWD flashing).', 'Install OpenOCD')
+  vscode.window.showWarningMessage('OpenOCD was not found. The debugger, the Profiler and flashing by SWD need it.', 'Install OpenOCD')
     .then(c => { if (c) vscode.commands.executeCommand('forth.installOpenocd'); });
 }
 
-module.exports = { findOpenocd, openocdArgs, setStore, installOpenocd, offerInstall, asset };
+module.exports = { findOpenocd, openocdArgs, setStore, installOpenocd, download, offerInstall, asset };

@@ -7,7 +7,7 @@ $0000C000 CONSTANT SAVE-SIZE  \ the data part's size in bytes
 $20000674 CONSTANT 'BOOTINFO  \ what the loader passes: HERE LATEST boot-xt STAMP
 $2000025C CONSTANT 'HERE      \ the kernel's HERE
 $20000260 CONSTANT 'LATEST    \ the newest word's header
-$D1745484 CONSTANT STAMP      \ the kernel build's ID, in SAVE's magic
+$6073FDB9 CONSTANT STAMP      \ the kernel build's ID, in SAVE's magic
 $10007000 CONSTANT BLOCKS     \ the library block's header, 0: none
 $20000270 CONSTANT 'BLKTAB    \ the block's name table that find searches, 0: none
 $10000000 CONSTANT KBASE      \ a block's name table holds xt less KBASE

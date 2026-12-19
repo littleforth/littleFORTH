@@ -42,7 +42,7 @@ class Stopped extends LinkError { constructor() { super('stopped'); } }
 // A line the board didn't finish in time; .line is the line.
 class Timeout extends LinkError {
   constructor(line) {
-    super(`no reply to "${line.length > 40 ? line.slice(0, 40) + '...' : line}" (target halted in the debugger, or still executing?)`);
+    super(`no reply to "${line.length > 40 ? line.slice(0, 40) + '...' : line}" (the target may be halted in the debugger, or still executing)`);
     this.line = line;
   }
 }
@@ -243,8 +243,8 @@ class Link {
     const text = await this.takeUntil(SYNC, timeout);
     if (text === null) {
       // Stop only stops our waiting: a word that never returns keeps the board busy
-      if (this.busyWith) throw new LinkError(`target still executing "${this.busyWith.slice(0, 40)}" (Stop did not end it): reset the target and retry`);
-      throw new LinkError('no reply (target not running, or wrong port)');
+      if (this.busyWith) throw new LinkError(`the target is still executing "${this.busyWith.slice(0, 40)}", and Stop did not end it. Reset the target, then try again`);
+      throw new LinkError('no reply: the target may not be running, or the port may be wrong');
     }
     await this.takeExact('\nok\n');
     this.unsure = false;
@@ -280,7 +280,7 @@ class Link {
         if (i === 0) banner = lines;
         if (!bad) return banner.join('\n');
       }
-      throw new LinkError("garbled reply (baud rate or wiring)");
+      throw new LinkError("the reply cannot be read: check the baud rate and the wiring");
     });
   }
 

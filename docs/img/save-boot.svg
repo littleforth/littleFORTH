@@ -56,7 +56,7 @@
 <text x="805.0" y="234.0" class="d" text-anchor="middle">of +0 to +27</text>
 <text x="756.0" y="258.0" class="a" text-anchor="start">+28</text>
 <text x="40.0" y="280.0" class="d" text-anchor="start">magic: $464F5254 XOR the build’s STAMP.  boot: 0 when no TURNKEY word is set.  CRC-32 as zlib: polynomial $EDB88320.</text>
-<text x="40.0" y="314.0" class="b" text-anchor="start">SAVE  (lib/rp2350/drivers/save.fth)</text>
+<text x="40.0" y="314.0" class="b" text-anchor="start">SAVE  (lib/rp2350/system/save.fth)</text>
 <text x="40.0" y="336.0" class="s" text-anchor="start">1. erase the header sector: no valid header remains</text>
 <text x="40.0" y="354.0" class="s" text-anchor="start">2. erase the data sectors the image needs (4 KB each)</text>
 <text x="40.0" y="372.0" class="s" text-anchor="start">3. write the dictionary to the data part</text>

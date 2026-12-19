@@ -8,7 +8,7 @@ A table sits between two marker lines:
   ...generated...
   <!-- /archmap -->
 Sources: build/BOARD.elf (sections, symbols), build/CHIP.tbl (register table),
-lib/CHIP/drivers/kernel.fth (SAVE-AREA or SAVE-HDR and SAVE-DATA, SAVE-SIZE, BLOCKS), board/BOARD.mk (REGTABLE).
+lib/CHIP/system/ or drivers/kernel.fth (SAVE-AREA or SAVE-HDR and SAVE-DATA, SAVE-SIZE, BLOCKS), board/BOARD.mk (REGTABLE).
 """
 import re, subprocess, sys
 from pathlib import Path
@@ -28,6 +28,11 @@ if _ports.exists():
     _m = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_m)
     BOARDS.update(_m.ARCHMAP); DOCS += _m.DOCS
 MARK = re.compile(r'(<!-- archmap (\w+) (flash|ram) -->\r?\n)(.*?)(<!-- /archmap -->)', re.S)
+
+
+def kpath(chip):   # the chip's kernel.fth: lib/CHIP/system/ (the Pico 2's system block), else lib/CHIP/drivers/
+    p = ROOT / 'lib' / chip / 'system' / 'kernel.fth'
+    return p if p.exists() else ROOT / 'lib' / chip / 'drivers' / 'kernel.fth'
 
 
 def fmt(a): return '0x%04X_%04X' % (a >> 16, a & 0xFFFF)
@@ -59,7 +64,7 @@ def facts(board):
         p = line.split()
         if len(p) == 3: sym[p[2]] = int(p[0], 16)
         elif len(p) == 4: sym[p[3]] = int(p[0], 16); sz[p[3]] = int(p[1], 16)
-    kf = (ROOT / 'lib' / b['chip'] / 'drivers' / 'kernel.fth').read_text()
+    kf = kpath(b['chip']).read_text()
     const = {m.group(2): int(m.group(1), 16) for m in re.finditer(r'\$([0-9A-F]+) CONSTANT (\S+)', kf)}
     mk = (ROOT / 'board' / f'{board}.mk').read_text()
     regtable = int(re.search(r'-DREGTABLE=(0x[0-9A-Fa-f]+)', mk).group(1), 16)
@@ -102,6 +107,9 @@ def flash(board, svg_out=None):
         drv = ROOT / 'build' / 'rp2350-drivers.blk'      # the next block of the chain (tools/blockbuild.py)
         if drv.exists():
             rows.append((0x10019000, drv.stat().st_size, 'drivers block: lib/rp2350/drivers, compiled, in the UF2'))
+        sysb = ROOT / 'build' / 'rp2350-system.blk'      # the last block of the chain: SAVE, EMPTY, TURNKEY
+        if sysb.exists():
+            rows.append((0x1001F000, sysb.stat().st_size, 'system block: SAVE, EMPTY, TURNKEY, compiled, in the UF2'))
     rows.append((regtable, tbl, 'register table (' + (ROOT / 'build' / f"{b['chip']}.tbl").read_bytes()[:4].decode() + ')'))
     if 'SAVE-HDR' in const:                              # format 2: the boot loader checks it
         rows.append((const['SAVE-HDR'], const['SAVE-DATA'] - const['SAVE-HDR'], 'SAVE header: the format 2 header page, 4 KB sector'))

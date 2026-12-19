@@ -147,7 +147,7 @@ class Debugger {
     const kernelC = a => map && map.code.some(([lo, hi]) => lo <= a && a < hi) && !map.regions.some(([lo, hi, nm]) => nm === 'RAM: the dictionary' && lo <= a && a < hi);
     const at = await this.nameAt(pc);
     if (!at) {
-      out.note = 'Halted in kernel code (interpreter or KEY wait): no Forth return stack.';
+      out.note = 'Halted in the kernel\'s code (the interpreter, or KEY waiting): there is no Forth return stack to show.';
       return out;
     }
     // at a word's first instruction its caller isn't pushed yet: it is in lr
@@ -214,12 +214,12 @@ class Debugger {
     }
     for (const [a, nm] of this.builtins) {
       if (nm.toUpperCase() === un) {
-        if (INLINE.has(nm)) throw new Error(`${nm} is inlined; its body only runs via EXECUTE: set the breakpoint in its caller`);
+        if (INLINE.has(nm)) throw new Error(`${nm} is copied inline and is not called: set the breakpoint in the word that uses it`);
         await this.g.breakAt(a);
         return a;
       }
     }
-    throw new Error(`${name}: not in the target dictionary`);
+    throw new Error(`${name} is not in the dictionary`);
   }
 
   // How many earlier definitions of name are still in the dictionary.
@@ -253,8 +253,8 @@ function serverError(code, lines) {
   const said = lines.filter(Boolean).slice(-3).join(' / ');
   const all = lines.join('\n');
   let hint = '';
-  if (/CMSIS-DAP command \S+ failed|unable to find a matching CMSIS-DAP device/i.test(all)) hint = ' · Debug Probe not responding: power-cycle the probe (its USB cable, not the target\'s).';
-  else if (/Error connecting DP|Failed to connect/i.test(all)) hint = ' · No SWD connection: check SWCLK, SWDIO, GND and target power.';
+  if (/CMSIS-DAP command \S+ failed|unable to find a matching CMSIS-DAP device/i.test(all)) hint = ' · The Debug Probe does not answer. Disconnect the probe\'s USB cable and connect it again.';
+  else if (/Error connecting DP|Failed to connect/i.test(all)) hint = ' · There is no SWD connection. Check the SWCLK, SWDIO and GND wires and the target\'s power.';
   return new Error(`OpenOCD stopped${code === undefined ? '' : ` (${code})`}: ${said}${hint}`);
 }
 
@@ -277,9 +277,9 @@ function startServer(argv, wait = 10000) {
     G.trace('started: ' + argv.map(a => /\s/.test(a) ? `"${a}"` : a).join(' '));
     p.stdout.on('data', read); p.stderr.on('data', read);
     p.on('exit', code => G.trace(`[server] exited (${code})`));
-    p.on('error', e => finish(new Error(e.code === 'ENOENT' ? `${argv[0]} not found` : e.message)));
+    p.on('error', e => finish(new Error(e.code === 'ENOENT' ? `${argv[0]} was not found` : e.message)));
     p.on('exit', code => finish(serverError(code, lines)));
-    const timer = setTimeout(() => finish(serverError(undefined, [...lines, `no GDB listen message (after ${wait / 1000} s)`])), wait);
+    const timer = setTimeout(() => finish(serverError(undefined, [...lines, `the GDB server did not start in ${wait / 1000} s`])), wait);
   });
 }
 

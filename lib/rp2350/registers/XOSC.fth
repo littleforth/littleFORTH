@@ -11,4 +11,4 @@ $40048000 CONSTANT XOSC.CTRL                       \ Crystal Oscillator Control
 $40048004 CONSTANT XOSC.STATUS                     \ Crystal Oscillator Status
 $40048008 CONSTANT XOSC.DORMANT                    \ Crystal Oscillator pause control
 $4004800C CONSTANT XOSC.STARTUP                    \ Controls the startup delay
-$40048010 CONSTANT XOSC.COUNT                      \ A down counter running at the xosc frequency which counts to
+$40048010 CONSTANT XOSC.COUNT                      \ A down counter running at the xosc frequency which counts...

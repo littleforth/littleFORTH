@@ -12,3 +12,42 @@ test/tester.fr, test/core.fr  (C) 1995 Johns Hopkins University / Applied Physic
 
 The Pico 2 boot block and UF2 constants (board/pico2.c, tools/uf2.py) follow the
 Raspberry Pi Pico SDK, Copyright (c) 2020 Raspberry Pi (Trading) Ltd., BSD-3-Clause.
+
+extension/media/pico-2.png  Photo of the Raspberry Pi Pico 2, (c) Raspberry Pi Ltd,
+    from the Raspberry Pi documentation (github.com/raspberrypi/documentation,
+    documentation/asciidoc/microcontrollers/pico-series/images/pico-2.png),
+    CC BY-SA 4.0 (creativecommons.org/licenses/by-sa/4.0/). Unchanged; the
+    extension shows part of it, scaled. Raspberry Pi is a trademark of
+    Raspberry Pi Ltd; littleFORTH is not made or endorsed by Raspberry Pi Ltd.
+
+extension/data/thumb2.layout.json  The bits and field names of the Thumb-2 encodings, from
+    Arm's machine-readable architecture (AARCHMRS, release 2026-12), BSD-3-Clause:
+
+    Copyright 2010-2026 Arm Limited or its affiliates.
+    Redistribution and use in source and binary forms, with or without modification, are
+    permitted provided that the following conditions are met:
+    Redistributions of source code must retain the above copyright notice, this list of
+    conditions and the following disclaimer.
+    Redistributions in binary form must reproduce the above copyright notice, this list of
+    conditions and the following disclaimer in the documentation and/or other materials
+    provided with the distribution.
+    Neither the name of the copyright holder nor the names of its contributors may be used
+    to endorse or promote products derived from this software without specific prior
+    written permission.
+    THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS" AND ANY
+    EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE IMPLIED WARRANTIES OF
+    MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL
+    THE COPYRIGHT HOLDER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+    SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT
+    OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS INTERRUPTION)
+    HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR
+    TORT (INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE OF THIS
+    SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+
+extension/datasheet/rp2350-datasheet.pdf  RP2350 Datasheet, Release 9, (c) Raspberry Pi Ltd,
+    CC BY-ND 4.0 (creativecommons.org/licenses/by-nd/4.0/). Unaltered, as published at
+    pip-assets.raspberrypi.com/categories/1214-rp2350/documents/RP-008373-DS-4-rp2350-datasheet.pdf
+
+The VS Code extension's package also holds datasheet/pdf.min.mjs and
+pdf.worker.min.mjs:  pdf.js (the pdfjs-dist package, 4.10.38),
+    (c) Mozilla Foundation and contributors, Apache-2.0 (datasheet/pdfjs-LICENSE.txt).

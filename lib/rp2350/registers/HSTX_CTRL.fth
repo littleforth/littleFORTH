@@ -17,4 +17,4 @@ $400C0018 CONSTANT HSTX_CTRL.BIT5                  \ Data control register for o
 $400C001C CONSTANT HSTX_CTRL.BIT6                  \ Data control register for output bit 6
 $400C0020 CONSTANT HSTX_CTRL.BIT7                  \ Data control register for output bit 7
 $400C0024 CONSTANT HSTX_CTRL.EXPAND_SHIFT          \ Configure the optional shifter inside the command expander
-$400C0028 CONSTANT HSTX_CTRL.EXPAND_TMDS           \ Configure the optional TMDS encoder inside the command expan
+$400C0028 CONSTANT HSTX_CTRL.EXPAND_TMDS           \ Configure the optional TMDS encoder inside the command...

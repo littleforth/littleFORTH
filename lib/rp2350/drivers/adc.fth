@@ -25,13 +25,17 @@
     1 ADC.CS !                                     \ EN
     BEGIN ADC.CS @ $100 AND UNTIL ;                \ READY
 : ADC.SELECT ( input -- )  12 LSHIFT  ADC.CS @ $FFFF0FFF AND OR  ADC.CS ! ;
+\ Held in reset or not enabled, the ADC never sets READY: abort, not wait for ever.
+: ?ADC ( -- )
+    RESETS.RESET @ 1 AND  ADC.CS @ 1 AND 0=  OR
+    ABORT" ADC: not initialised (ADC.INIT)" ;
 : ADC.READ ( input -- u )                         \ one conversion, 0..4095
-    ADC.SELECT  ADC.CS @ 4 OR ADC.CS !
+    ?ADC  ADC.SELECT  ADC.CS @ 4 OR ADC.CS !
     BEGIN ADC.CS @ $100 AND UNTIL
     ADC.RESULT @ $FFF AND ;
 : ADC.MV ( raw -- mv )  3300 4096 */ ;           \ 3.3 V reference
 : ADC.TEMP ( -- celsius )                         \ 27 - (V - 0.706) / 0.001721
-    ADC.CS @ 2 OR ADC.CS !  4 ADC.READ ADC.MV 706 - 581 1000 */ 27 SWAP - ;
+    ?ADC  ADC.CS @ 2 OR ADC.CS !  4 ADC.READ ADC.MV 706 - 581 1000 */ 27 SWAP - ;
 : ADC.PIN ( gpio -- )                             \ analog only: no function, digital off
     DUP GPIO.F-NULL GPIO.CTRL!
     DUP PAD.OD PAD.IE PAD.PUE OR PAD.PDE OR PAD.BITS

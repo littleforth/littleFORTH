@@ -9,6 +9,23 @@ const DIM = s => `\x1b[2m${s}\x1b[0m`;
 const RED = s => `\x1b[31m${s}\x1b[0m`;
 const GOLD = s => `\x1b[33m${s}\x1b[0m`;
 
+// An undefined word that is in a driver file sent from lib/ (not compiled into the
+// firmware), such as SAVE in save.fth on the Pico 2: where it is, and how to send it.
+function notSent(text, board) {
+  const m = /(\S+)\s*\?-13\s*$/.exec(String(text).trim());
+  if (!m) return null;
+  const BOARDS = require('../boards');
+  let chip;
+  try { chip = BOARDS.chipOf(board); } catch { return null; }
+  let drv = [];
+  try { drv = require(`../data/${chip}.drivers.json`); } catch { return null; }
+  const w = m[1].toUpperCase();
+  const f = drv.find(d => d.where === 'lib' && d.words.some(x => x[0].toUpperCase() === w));
+  if (!f) return null;
+  const save = w === 'SAVE' || w === 'EMPTY';
+  return `${w} is defined in lib/${chip}/${f.dir}/${f.file}, which is not in the firmware. Send that file${save ? ', or click SAVE to flash in the Target view, which sends it' : ''}.`;
+}
+
 // forth: the Forth service. vscode: the API (passed in, so the tests can stub it).
 class Console {
   constructor(vscode, forth) {
@@ -61,8 +78,12 @@ class Console {
         const r = await forth.run(l);
         if (typed && r.ok && r.error === null && !r.restarted && !r.text.trim()) { raw(DIM(' ok') + '\n'); return; }
         if (typed) { write.fire('\r\n'); typed = false; }
-        if (r.restarted) raw(GOLD('▸ the board restarted') + '\n' + (/\S/.test(r.restarted) ? r.restarted.replace(/\s+$/, '') + '\n' : ''));
-        if (r.error !== null) raw(RED(`${r.text.replace(/ \?-\d+ ?$/, '')} ? ${B.throwText(r.error)} (${r.error})`) + '\n');
+        if (r.restarted) raw(GOLD('▸ the target was reset') + '\n' + (/\S/.test(r.restarted) ? r.restarted.replace(/\s+$/, '') + '\n' : ''));
+        if (r.error !== null) {
+          raw(RED(`${r.text.replace(/ \?-\d+ ?$/, '')} ? ${B.throwText(r.error)} (${r.error})`) + '\n');
+          const hint = r.error === -13 && notSent(r.text, forth.board);
+          if (hint) raw(DIM(hint) + '\n');
+        }
         else if (r.text.trim()) raw(r.text.replace(/\s+$/, '') + (r.ok ? DIM(' ok') : '') + '\n');
         else if (!r.ok) raw(DIM('compiling…') + '\n');
       } catch (e) {
@@ -74,7 +95,7 @@ class Console {
       onDidWrite: write.event,
       open: () => {
         if (this.pending) { raw(this.pending); this.pending = ''; }
-        raw(DIM(forth.connected ? `connected to ${forth.board || 'the board'} on ${forth.port}` : 'not connected (Enter or Forth in the status bar connects)') + '\n');
+        raw(DIM(forth.connected ? `connected to ${forth.board || 'the target'} on ${forth.port}` : 'not connected: press Enter, or click Forth in the status bar, to connect') + '\n');
         prompt();
       },
       close: () => { this.closed = true; },

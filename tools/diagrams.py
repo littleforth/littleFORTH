@@ -9,6 +9,7 @@ build/CHIP.tbl. The memory maps are drawn by tools/archmap.py, in the same style
   save-boot.svg        SAVE and the boot loader: the format 2 image
   lookup-rp2350.svg    the order interpret tries a token in
   regtable-rp2350.svg  the RTB4 format, with real records
+  asm-stack.svg        the registers in a CODE word, and the data stack
 
 Drawings for the private parts of the dev repo are made by modules there,
 loaded when present: dev/ports/ports.py (ports not yet released) and
@@ -140,10 +141,57 @@ def word_header():
     return d.svg(y3 + 22 + bh + 40)
 
 
-# ---- SAVE and boot (as built: lib/rp2350/drivers/save.fth, the boot loader in board/loader.h) ----
+# ---- the assembler's registers and the data stack (docs/assembler.md; src/forth.h DS_TOP, src/interp.c dstack) ----
+def asm_stack():
+    d = D(); X0 = 40
+    d.text(X0, 26, 'The registers in a CODE word', 'h')
+    use = {6: ('tos', STACK), 5: ('psp', STACK), 13: ('sp', KERNEL), 14: ('lr', KERNEL), 15: ('pc', KERNEL)}
+    bw, y, h = 50, 50, 40
+    for r in range(16):
+        x = X0 + r * bw
+        name, c = use.get(r, (None, FREE if r in (0, 1, 2, 3, 12) else VARS))
+        d.rect(x, y, bw, h, c)
+        d.text(x + bw / 2, y + (17 if name else 25), f'r{r}', 'm', 'middle')
+        if name: d.text(x + bw / 2, y + 33, name, 'd', 'middle')
+    ly = y + h + 24
+    for i, (c, t) in enumerate([(STACK, 'data stack: tos, psp'), (FREE, 'free: r0–r3, r12'),
+                                (VARS, 'preserve: r4, r7–r11'), (KERNEL, 'machine stack, return, pc')]):
+        x = X0 + i * 200
+        d.rect(x, ly - 11, 14, 14, c); d.text(x + 20, ly, t, 's')
+    # the data stack: three states
+    y2 = 170; d.text(X0, y2, 'The data stack (Pico 2): 2 40 on the stack, then r0 popd, or tos pushd,', 'h')
+    cells = [0x2000059C, 0x200005A0, 0x200005A4]
+    states = [('2 40 on the stack', {0x200005A0: '2'}, 0x200005A0, '40', None),
+              ('after  r0 popd,', {}, 0x200005A4, '40', 'r0 = 2'),
+              ('after  tos pushd,', {0x2000059C: '40', 0x200005A0: '2'}, 0x2000059C, '40', None)]
+    cw, ch, top = 120, 34, y2 + 50
+    for i, (title, mem, psp, tos, extra) in enumerate(states):
+        x = X0 + 100 + i * 250
+        d.text(x + cw / 2, top - 12, title, 'b', 'middle')
+        for j, a in enumerate(cells):
+            cy = top + j * ch
+            if i == 0: d.text(X0 + 90, cy + 22, hx(a), 'a', 'end')
+            if a in mem: d.rect(x, cy, cw, ch, STACK); d.text(x + cw / 2, cy + 22, mem[a], 'm', 'middle')
+            else: d.rect(x, cy, cw, ch, FREE, True); d.text(x + cw / 2, cy + 22, 'not an item', 'd', 'middle')
+            if a == psp: d.line([(x + cw + 44, cy + ch / 2), (x + cw + 4, cy + ch / 2)]); d.text(x + cw + 48, cy + ch / 2 + 4, 'psp', 'm')
+        ty = top + 3 * ch + 14
+        d.rect(x, ty, cw, ch, STACK); d.text(x + cw / 2, ty + 22, f'tos (r6) = {tos}', 'm', 'middle')
+        if extra: d.text(x + cw / 2, ty + ch + 20, extra, 'm', 'middle')
+    ny = top + 4 * ch + 64
+    d.text(X0, ny, 'Full descending: psp points at the second item; the stack grows towards lower addresses, 4 bytes an item.', 'd')
+    d.text(X0, ny + 18, 'Empty: psp = 0x2000_05A8.   DEPTH = (0x2000_05A8 − psp) / 4.   The 64 cells are 0x2000_04AC–0x2000_05AB.', 'd')
+    return d.svg(ny + 36)
+
+
+# ---- SAVE and boot (as built: lib/rp2350/system/save.fth, the boot loader in board/loader.h) ----
+def kpath(chip):   # the chip's kernel.fth: lib/CHIP/system/ (the Pico 2's system block), else lib/CHIP/drivers/
+    p = ROOT / 'lib' / chip / 'system' / 'kernel.fth'
+    return p if p.exists() else ROOT / 'lib' / chip / 'drivers' / 'kernel.fth'
+
+
 def kconst(chip):
     import re
-    kf = (ROOT / 'lib' / chip / 'drivers' / 'kernel.fth').read_text()
+    kf = kpath(chip).read_text()
     return {m.group(2): int(m.group(1), 16) for m in re.finditer(r'\$([0-9A-F]+) CONSTANT (\S+)', kf)}
 
 
@@ -175,7 +223,7 @@ def save_boot():
         d.text(cx + 2, y1 + 60, off, 'a')
     d.text(X0, y1 + 82, 'magic: $464F5254 XOR the build’s STAMP.  boot: 0 when no TURNKEY word is set.  CRC-32 as zlib: polynomial $EDB88320.', 'd')
     y2 = y1 + 116
-    d.text(X0, y2, 'SAVE  (lib/rp2350/drivers/save.fth)', 'b')
+    d.text(X0, y2, 'SAVE  (lib/rp2350/system/save.fth)', 'b')
     for i, t in enumerate(['1. erase the header sector: no valid header remains',
                            '2. erase the data sectors the image needs (4 KB each)',
                            '3. write the dictionary to the data part',
@@ -365,7 +413,8 @@ def extra(path):
 def outputs():
     img = ROOT / 'docs/img'
     out = [(img, 'word-header.svg', word_header), (img, 'save-boot.svg', save_boot),
-           (img, 'lookup-rp2350.svg', lambda: lookup('rp2350')), (img, 'regtable-rp2350.svg', lambda: regtable('rp2350'))]
+           (img, 'lookup-rp2350.svg', lambda: lookup('rp2350')), (img, 'regtable-rp2350.svg', lambda: regtable('rp2350')),
+           (img, 'asm-stack.svg', asm_stack)]
     for path in ('dev/ports/ports.py', 'dev/design/drawings.py'):
         m = extra(path)
         if m: out += m.DRAWINGS

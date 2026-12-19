@@ -7,9 +7,9 @@
 
 \ type: GLITCH_DETECTOR
 $40158000 CONSTANT GLITCH_DETECTOR
-$40158000 CONSTANT GLITCH_DETECTOR.ARM             \ Forcibly arm the glitch detectors, if they are not already a
+$40158000 CONSTANT GLITCH_DETECTOR.ARM             \ Forcibly arm the glitch detectors, if they are not...
 $40158004 CONSTANT GLITCH_DETECTOR.DISARM          \
-$40158008 CONSTANT GLITCH_DETECTOR.SENSITIVITY     \ Adjust the sensitivity of glitch detectors to values other t
+$40158008 CONSTANT GLITCH_DETECTOR.SENSITIVITY     \ Adjust the sensitivity of glitch detectors to values...
 $4015800C CONSTANT GLITCH_DETECTOR.LOCK            \
-$40158010 CONSTANT GLITCH_DETECTOR.TRIG_STATUS     \ Set when a detector output triggers. Write-1-clear. (May imm
-$40158014 CONSTANT GLITCH_DETECTOR.TRIG_FORCE      \ Simulate the firing of one or more detectors. Writing ones t
+$40158010 CONSTANT GLITCH_DETECTOR.TRIG_STATUS     \ Set when a detector output triggers. Write-1-clear. (May...
+$40158014 CONSTANT GLITCH_DETECTOR.TRIG_FORCE      \ Simulate the firing of one or more detectors. Writing...

@@ -5,3 +5,4 @@
 # kept byte for byte: built images (D1 compares them) and SVDs as their makers ship them
 dist/** -text
 *.svd -text
+*.pdf -text

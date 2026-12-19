@@ -1,9 +1,11 @@
 # Words
 
 This list gives every word built into the kernel, grouped by purpose. The
-drivers and the assembler add further words; on the Pico 2 they are compiled
-into the firmware. The drivers' words are listed in
-[lib/rp2350/drivers/README.md](../lib/rp2350/drivers/README.md). The list is
+drivers, the assembler and the system block add further words; on the Pico 2
+they are compiled into the firmware. Their words are listed in
+[lib/rp2350/drivers/README.md](../lib/rp2350/drivers/README.md),
+[lib/rp2350/system/README.md](../lib/rp2350/system/README.md) and
+[assembler.md](assembler.md). The list is
 made by `tools/wordsdoc.py` from `tools/wordhelp.py`, which also supplies the
 text the VS Code extension shows on hover; it is not edited by hand.
 
@@ -33,15 +35,17 @@ character. Register names such as `UART0.UARTDR` and `IO_BANK0` need nothing
 to be loaded, because the firmware holds a table of them
 ([architecture.md](architecture.md), section 8).
 
-On the Pico 2, `SAVE` and `EMPTY` are written in Forth and are not built in.
-They are added by `\ INCLUDE flash.fth`, from `lib/rp2350/drivers`.
+On the Pico 2, `SAVE` and `EMPTY` are written in Forth, in
+`lib/rp2350/system/save.fth`, and are compiled into the firmware's system
+block, so they are present from the first boot.
 
 The file `lib/words.fth` adds the following Forth 2012 words, which are not
 built in: `VALUE` and `TO`; `DEFER`, `IS`, `DEFER!`, `DEFER@` and `ACTION-OF`;
-`CASE`, `OF`, `ENDOF` and `ENDCASE`; and `PICK`. The file `lib/marker.fth`
-adds `MARKER`, and is loaded after `flash.fth`, whose addresses it uses. Each
-word is described in its file. A file is loaded with `\ INCLUDE` and the
-path to the file.
+`CASE`, `OF`, `ENDOF` and `ENDCASE`; and `PICK`. Each word is described in
+the file, which is loaded with `\ INCLUDE` and the path to the file.
+`MARKER`, `.S` and `UNUSED` are defined in `lib/marker.fth`, `lib/tools.fth`
+and `lib/rp2350/system/save.fth`; on the Pico 2 they are compiled into the
+system block, with `SAVE` and `EMPTY`.
 
 ## Stack
 

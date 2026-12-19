@@ -74,7 +74,7 @@ async function inspect(name, env) {
   else if (c.kind === 'word') { out.name = c.def.name; out.stack = c.def.stack; out.help = c.def.note; out.source = sourceOf(c.def); }
   const link = env.link;
   if (!link) { out.why = 'not connected'; return out; }
-  if (!link.interpreting) { out.why = 'compiling: end the definition (;)'; return out; }
+  if (!link.interpreting) { out.why = 'a definition is open: end it with ;'; return out; }
   const builtins = await B.builtinAddrs(link);
   const w = await B.userWords(link, env.board);
   if (link.native === undefined) {        // the word list's temporary word, still in memory: Thumb-2 starts push {lr}
@@ -105,7 +105,7 @@ async function inspect(name, env) {
   } else {
     const fi = fw.findIndex(([, nm]) => nm.toUpperCase() === un);
     const at = fi >= 0 ? fw[fi] : [...builtins].find(([, nm]) => nm.toUpperCase() === un);
-    if (!at) { out.why = c.kind === 'word' ? 'not in the target dictionary (file not sent)' : 'not in the target dictionary'; return out; }
+    if (!at) { out.why = c.kind === 'word' ? 'not in the dictionary: the file was not sent' : 'not in the dictionary'; return out; }
     out.onBoard = true; out.kind = fi >= 0 ? (c.kind === 'word' ? 'word' : 'firmware') : 'builtin';
     lo = at[0];
     let hi0;
@@ -126,7 +126,7 @@ async function inspect(name, env) {
     out.dump = { addr: lo, bytes: code, head: 0 };
   }
   out.lo = lo; out.hi = hi;
-  if (token) { out.why = 'host build: token code, not Thumb-2; memory shown, not disassembled'; return out; }
+  if (token) { out.why = 'The host build compiles token code, not Thumb-2. The memory is shown, but is not disassembled.'; return out; }
   let rows = decode(code, lo);
   if (out.kind === 'word' && rows.length > 1) {          // the 2 bytes after the final pop {pc} pad to the next header
     const [a, , ins] = rows[rows.length - 2];

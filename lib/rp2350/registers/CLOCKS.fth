@@ -43,13 +43,13 @@ $40010080 CONSTANT CLOCKS.DFTCLK_LPOSC_CTRL        \
 $40010084 CONSTANT CLOCKS.CLK_SYS_RESUS_CTRL       \
 $40010088 CONSTANT CLOCKS.CLK_SYS_RESUS_STATUS     \
 $4001008C CONSTANT CLOCKS.FC0_REF_KHZ              \ Reference clock frequency in kHz
-$40010090 CONSTANT CLOCKS.FC0_MIN_KHZ              \ Minimum pass frequency in kHz. This is optional. Set to 0 if
-$40010094 CONSTANT CLOCKS.FC0_MAX_KHZ              \ Maximum pass frequency in kHz. This is optional. Set to 0x1f
-$40010098 CONSTANT CLOCKS.FC0_DELAY                \ Delays the start of frequency counting to allow the mux to s
-$4001009C CONSTANT CLOCKS.FC0_INTERVAL             \ The test interval is 0.98us * 2**interval, but let's call it
-$400100A0 CONSTANT CLOCKS.FC0_SRC                  \ Clock sent to frequency counter, set to 0 when not required
+$40010090 CONSTANT CLOCKS.FC0_MIN_KHZ              \ Minimum pass frequency in kHz. This is optional. Set to 0...
+$40010094 CONSTANT CLOCKS.FC0_MAX_KHZ              \ Maximum pass frequency in kHz. This is optional. Set to...
+$40010098 CONSTANT CLOCKS.FC0_DELAY                \ Delays the start of frequency counting to allow the mux...
+$4001009C CONSTANT CLOCKS.FC0_INTERVAL             \ The test interval is 0.98us * 2**interval, but let's call...
+$400100A0 CONSTANT CLOCKS.FC0_SRC                  \ Clock sent to frequency counter, set to 0 when not...
 $400100A4 CONSTANT CLOCKS.FC0_STATUS               \ Frequency counter status
-$400100A8 CONSTANT CLOCKS.FC0_RESULT               \ Result of frequency measurement, only valid when status_done
+$400100A8 CONSTANT CLOCKS.FC0_RESULT               \ Result of frequency measurement, only valid when...
 $400100AC CONSTANT CLOCKS.WAKE_EN0                 \ enable clock in wake mode
 $400100B0 CONSTANT CLOCKS.WAKE_EN1                 \ enable clock in wake mode
 $400100B4 CONSTANT CLOCKS.SLEEP_EN0                \ enable clock in sleep mode

@@ -11,7 +11,7 @@ submitted as a pull request, with `make check` passing
 ```
 python3 tools/vscode_data.py extension/data
 python3 tools/wordsdoc.py docs/words.md
-python3 tools/kernel_fth.py pico2 lib/rp2350/drivers/kernel.fth
+python3 tools/kernel_fth.py pico2 lib/rp2350/system/kernel.fth
 python3 tools/archmap.py --write
 python3 tools/diagrams.py --write
 ```

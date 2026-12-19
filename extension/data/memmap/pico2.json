@@ -31,6 +31,11 @@
 "flash: the drivers block (lib/rp2350/drivers, compiled)"
 ],
 [
+268562432,
+268566528,
+"flash: the system block (SAVE, EMPTY, TURNKEY: lib/rp2350/system.list, compiled)"
+],
+[
 536870912,
 536871184,
 "RAM: the vector table"

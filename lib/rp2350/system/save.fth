@@ -12,7 +12,9 @@
 : KERNEL? ( -- )   \ kernel.fth must come from the firmware on the board
     'HERE @ HERE <>  'BOOTINFO 12 + @ STAMP <> OR
     ABORT" kernel.fth is not for this firmware: rebuild it" ;
-KERNEL?
+\ KERNEL? is not run here: in the system block the file is built under QEMU,
+\ where 'BOOTINFO holds the test board's values. Loaded from source, run it
+\ after the file, as test/flash-m33.fth does.
 : MAGIC ( -- x ) $464F5254 STAMP XOR ;   \ as the kernel's MAGIC (src/forth.h)
 
 \ CRC32 ( a n -- x )  the CRC-32 of the n bytes at a, n > 0, as zlib computes
@@ -50,3 +52,6 @@ VARIABLE BOOT-XT
 : IRQS-OFF ( -- )
     #IRQS IF #IRQS 0 DO 'IRQS I CELLS + @ IF 0 I IRQ! THEN LOOP THEN ;
 : EMPTY ( -- ) IRQS-OFF SAVE-HDR FLASH-ERASE  START 'HERE !  0 'LATEST ! ;
+\ UNUSED ( -- u )  the bytes left in the dictionary: its end (DICT0 + SAVE-SIZE,
+\ the 48 KB that SAVE can keep) less HERE.
+: UNUSED ( -- u ) DICT0 SAVE-SIZE + HERE - ;

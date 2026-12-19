@@ -331,6 +331,25 @@ function register(context, onChange, boardNow) {
     },
   }));
 
+  // Go to Symbol in Workspace (Ctrl+T): the words the workspace's files and the
+  // project's libraries define, other chips' folders left out
+  if (vscode.languages.registerWorkspaceSymbolProvider) sub(vscode.languages.registerWorkspaceSymbolProvider({
+    provideWorkspaceSymbols(query) {
+      const q = String(query || '').toUpperCase(), out = [];
+      for (const [p, defs] of ix.files) {
+        if (model.otherChip(p, ix.chip)) continue;
+        for (const d of Object.values(defs)) {
+          if (q && !d.name.toUpperCase().includes(q)) continue;
+          const kind = d.stack === 'VARIABLE' ? vscode.SymbolKind.Variable : d.stack === 'CONSTANT' ? vscode.SymbolKind.Constant : vscode.SymbolKind.Function;
+          out.push(new vscode.SymbolInformation(d.name, kind, path.basename(p),
+            new vscode.Location(vscode.Uri.file(p), new vscode.Position(d.line, d.col))));
+          if (out.length >= 500) return out;
+        }
+      }
+      return out;
+    },
+  }));
+
   sub(vscode.languages.registerDocumentLinkProvider(sel, {
     provideDocumentLinks(doc) {
       return model.includes(doc.getText()).flatMap(inc => {

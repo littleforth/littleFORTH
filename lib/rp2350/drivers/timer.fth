@@ -1,7 +1,7 @@
 \ timer.fth - TIMER0 and TIMER1: microsecond time, delays, alarms.
 \ TIMER0.INIT                      \ once: US MS MICROS use TIMER0
 \ 250 MS   50 US   MICROS U.
-\ : BLINK 28 GPIO.TOGGLE ;
+\ : BLINK 15 GPIO.TOGGLE ;
 \ ' BLINK 1 TIMER0.HANDLER!        \ alarm 1 of TIMER0 calls BLINK
 \ 250000 1 TIMER0.ALARM-EVERY      \ every 250 ms, without drift
 \ 1 TIMER0.ALARM-OFF

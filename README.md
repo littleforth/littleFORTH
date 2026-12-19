@@ -22,7 +22,7 @@ code, with a VS Code extension for interactive development and debugging.
 - **Subroutine threading with inlining.** Each word in a definition is
   compiled as a call (`BL`), but small primitives such as `DUP` and `+` are
   copied into the definition instead.
-- **A dictionary of 48,848 bytes in RAM** holds new definitions. `SAVE`
+- **A dictionary of 48,776 bytes in RAM** holds new definitions. `SAVE`
   stores it in flash.
 - **An assembler.** Words can be written in Thumb-2 assembly language, between
   `CODE` and `END-CODE`, in Forth's postfix form or, when sent from VS Code,
@@ -35,9 +35,10 @@ code, with a VS Code extension for interactive development and debugging.
   for interrupt 0, and the console remains free while it runs. A fault in
   user code prints an error and returns to the prompt.
 - **Drivers in Forth** for GPIO, timers, the ADC, PWM, UART, SPI, I2C, the
-  watchdog and other peripherals. The drivers and the assembler are compiled
-  into the firmware, so their words are present at every boot and take no
-  dictionary space.
+  watchdog and other peripherals. The drivers, the assembler and the system
+  words (`SAVE`, `EMPTY`, `TURNKEY`, `MARKER`) are compiled into the
+  firmware, so their words are present at every boot and take no dictionary
+  space.
 - **A VS Code extension**, which provides:
   - a debugger over SWD, with breakpoints on words, stepping word by word
     with the stack shown beside each word, and the registers in the
@@ -70,6 +71,9 @@ The following are needed: **VS Code**, a **Raspberry Pi Pico 2** or
 - [Getting started](docs/getting-started.md)
 - [The extension](docs/extension.md)
 - [Words](docs/words.md)
+- [The Scope](docs/scope.md)
+- [The Profiler](docs/profile.md)
+- [The Thumb-2 assembler](docs/assembler.md)
 - [Drivers](lib/rp2350/drivers/README.md)
 - [System architecture](docs/architecture.md)
 - [Inside the kernel](docs/kernel.md)

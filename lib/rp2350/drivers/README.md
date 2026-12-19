@@ -28,9 +28,6 @@ in any case (see "In the firmware", below).
 | trng.fth | `TRNG.INIT` `.RANDOM` `.CHOOSE` |
 | spi.fth | `SPIn.INIT` `.PINS` `.FORMAT` `.CS` `.SELECT` `.DESELECT` `.XFER` `.SEND` `.RECV` `.WRITE` `.READ` `.EXCHANGE` |
 | i2c.fth | `I2Cn.INIT` `.PINS` `.WRITE` `.READ` `.WRITE-NOSTOP` `.REG!` `.REG@` `.PROBE` `.SCAN` `.ERROR` |
-| flash.fth | `SAVE`, `EMPTY` and `TURNKEY` (with `save.fth`); `REBOOT-SAFE`; `ROM` ( c1 c2 -- fn ), which finds a boot ROM function; `CALL` ( a b c d fn -- r ), which calls a C function (`../../thumb2/call.fth`) |
-| kernel.fth | the kernel's addresses (`DICT0` `SAVE-HDR` `SAVE-DATA` `SAVE-SIZE` `'BOOTINFO` `'HERE` `'LATEST`), made by `tools/kernel_fth.py`; not to be edited |
-| save.fth | `SAVE` in image format 2, which the boot loader checks; `EMPTY`, `TURNKEY` and `CRC32` ( a n -- x ); included by `flash.fth` |
 | uart.fth | `UART1.INIT` `.PINS` `.DRAIN` `.FORMAT` `.EMIT` `.TYPE` `.FLUSH` `.KEY?` `.KEY` `.KEY-WAIT` `.BUFFER` `.UNBUFFER` |
 
 Every instance also has `.RESET`, and the UART, SPI and I2C instances have
@@ -39,15 +36,23 @@ a timer alarm is given by `alarm TIMERn.IRQ`.
 
 ## In the firmware
 
+Which block a file is compiled into is decided by the lists in `lib/rp2350/`
+(`asm.list`, `drivers.list`, `system.list`), not by the folder the file is in:
+the folders only keep the files apart for the reader ([kernel.md](../../../docs/kernel.md),
+"Library blocks"). The system block's own files are in `lib/rp2350/system/`.
+
 The Pico 2 firmware carries these files already compiled, as the drivers
 block in flash at 0x1001_9000 (`lib/rp2350/drivers.list`): core, gpio,
 timer, adc, gpio-irq, i2c, pwm, spi, trng, uart and watchdog. Their words
 are present at every boot and take no dictionary space; their variables and
 tables take 268 bytes of RAM below the dictionary, and start with the values
-the files give them. Three files are not in the block and are sent as
-before: `flash.fth` (with `kernel.fth`, `save.fth` and `../../thumb2/call.fth`),
-which turns the flash off while it writes, and `powman.fth`, which is
-experimental. A file sent from source defines its words again in the
+the files give them. A second block, the system block at 0x1001_F000
+(`lib/rp2350/system.list`), holds `system/kernel.fth`, `system/flash.fth`,
+`system/save.fth`, `lib/thumb2/call.fth`, `lib/tools.fth` and `lib/marker.fth`, so `SAVE`,
+`EMPTY`, `TURNKEY`, `MARKER`, `.S`, `UNUSED`, `REBOOT-SAFE` and
+`REBOOT-BOOTSEL` are present from the first boot; its RAM takes 72 bytes more, and holds `FLASH-OP`, the code
+that runs while the flash is switched off. One file is in neither block and
+is sent from source: `powman.fth`, which is experimental. A file sent from source defines its words again in the
 dictionary, and the dictionary's words are found before the block's: a
 driver is changed this way without new firmware. An `\ INCLUDE` of a file in
 the block is not sent by the extension, so an example that includes
@@ -61,7 +66,7 @@ it names in `\ INCLUDE` lines that are in the block are not. Its words are
 compiled into the dictionary, and from then on are found before the block's
 words of the same names. `SAVE` keeps them: after a reset the changed words
 are present again, without the file being sent. For example, with `gpio.fth`
-changed and sent, then `flash.fth` sent:
+changed and sent:
 
 ```
 SAVE REBOOT

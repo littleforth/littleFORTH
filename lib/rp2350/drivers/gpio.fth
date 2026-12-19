@@ -1,8 +1,8 @@
 \ gpio.fth - GPIO pins (SIO), pads and pin functions.
-\ 28 GPIO.OUT  28 GPIO.HIGH  28 GPIO.TOGGLE
-\ 15 GPIO.IN-PULLUP  15 GPIO.READ .        \ -1 high, 0 low
+\ 15 GPIO.OUT  15 GPIO.HIGH  15 GPIO.TOGGLE
+\ 14 GPIO.IN-PULLUP  14 GPIO.READ .        \ -1 high, 0 low
 \ 4 GPIO.OD  4 GPIO.OD-LOW  4 GPIO.OD-RELEASE   \ open drain, needs a pull-up
-\ 28 GPIO.12MA GPIO.DRIVE
+\ 15 GPIO.12MA GPIO.DRIVE
 
 \ INCLUDE core.fth
 

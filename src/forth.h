@@ -126,7 +126,7 @@ extern cell dstack[];
 #endif
 /* Boards with the boot loader (LOADER: board/loader.h) receive the saved
    image from it: HERE and LATEST (0: none restored), the xt TURNKEY set (0:
-   none), and the build's STAMP for kernel.fth's check (lib/rp2350/drivers/save.fth). */
+   none), and the build's STAMP for kernel.fth's check (lib/rp2350/system/save.fth). */
 #ifdef LOADER
 struct bootinfo { uint32_t here, latest, boot, stamp; };
 extern struct bootinfo bootinfo;

@@ -63,7 +63,7 @@ function wordHtml(w, uses) {
   if (w.kind === 'builtin') where.push(`primitive${w.group ? ' · ' + esc(w.group) : ''}${w.inline ? ' · copied inline' : ''}`);
   if (w.lo !== undefined) where.push(`code $${hex8(w.lo)} · ${w.hi - w.lo} bytes`);
   if (w.onBoard) where.push(`<a ${msg({ cmd: 'memory', name: w.kind === 'builtin' || w.firmware ? "' " + w.name : w.name })}>Show in Memory</a>`);
-  if (w.older) where.push(`<span class="warn">${w.older} older version${w.older > 1 ? 's' : ''} still on the board</span>`);
+  if (w.older) where.push(`<span class="warn">${w.older} older version${w.older > 1 ? 's' : ''} still in the dictionary</span>`);
   const link = n => `<a ${msg({ cmd: 'inspect', name: n })}>${esc(n)}</a>`;
   const src = w.source ? `<pre>${esc(w.source.text)}</pre>` : `<p class="meta">${w.kind === 'builtin' ? 'primitive (kernel)' : w.firmware ? 'compiled into the firmware; its source file is not open' : 'no source'}</p>`;
   const dis = w.rows.length ? `<table><tr><th>Address</th><th>Code</th><th>Forth</th></tr>${w.rows.map(r =>
@@ -137,17 +137,43 @@ class Inspector {
     if (m.cmd === 'inspect') return this.open(m.name);
     if (m.cmd === 'memory') return vscode.commands.executeCommand('forth.memory', m.name);
     if (m.cmd === 'open') return vscode.window.showTextDocument(vscode.Uri.file(m.path), { selection: new vscode.Range(m.line, 0, m.line, 0) });
-    if (m.cmd === 'field') {
-      const c = this.lang.index().classify(name);
-      const n = Number(String(m.value).trim().replace(/^\$/, '0x'));
-      if (c.kind !== 'register' || Number.isNaN(n)) return;
-      const cur = m.width === 32 ? 0 : await this.read(c.reg.addr);   // the whole register: no need to read it
-      if (cur === null) return;
-      const mask = m.width === 32 ? 0xFFFFFFFF : ((1 << m.width) - 1) << m.lsb;
-      const v = ((cur & ~mask) | ((n << m.lsb) & mask)) >>> 0;
-      await this.forth.job(link => link.exchange(`$${v.toString(16)} $${(c.reg.addr >>> 0).toString(16)} !`, 5000));
-      return this.open(name);
+    if (m.cmd === 'field') { await this.writeField(name, m); return this.open(name); }
+  }
+
+  // write a field of a register (m: {lsb, width, value}); the rest of it as read
+  async writeField(name, m) {
+    const c = this.lang.index().classify(name);
+    const n = Number(String(m.value).trim().replace(/^\$/, '0x'));
+    if (c.kind !== 'register' || Number.isNaN(n)) return;
+    const cur = m.width === 32 ? 0 : await this.read(c.reg.addr);   // the whole register: no need to read it
+    if (cur === null) return;
+    const mask = m.width === 32 ? 0xFFFFFFFF : ((1 << m.width) - 1) << m.lsb;
+    const v = ((cur & ~mask) | ((n << m.lsb) & mask)) >>> 0;
+    await this.forth.job(link => link.exchange(`$${v.toString(16)} $${(c.reg.addr >>> 0).toString(16)} !`, 5000));
+  }
+
+  // a register: {name, addr, desc, access, fields, value, why}; null for anything else
+  async regData(name) {
+    const c = this.lang.index().classify(name);
+    if (c.kind !== 'register') return null;
+    const chip = this.forth.chip() || require('../boards').chipOf(this.lang.board());
+    const pd = periphData(chip)[c.periph.name];
+    const rd = pd && pd.regs.find(x => x.n === c.reg.name);
+    let value = null, why = 'not connected';
+    if (this.forth.connected) {
+      // a word that takes the peripheral out of reset: ADC.INIT, else UART.INIT for UART0
+      const words = new Set([...this.forth.words, ...this.forth.blockWords].map(w => w.toUpperCase()));
+      let drv = [];
+      try { drv = require(`../data/${chip}.drivers.json`); } catch { /* no driver data */ }
+      for (const f of drv) for (const [n] of f.words) words.add(n.toUpperCase());
+      const init = [`${c.periph.name}.INIT`, `${c.periph.name.replace(/\d+$/, '')}.INIT`].find(n => words.has(n.toUpperCase())) || null;
+      try {
+        const r = await this.forth.job(link => require('./live').readRegister(link, this.forth.board, { periph: c.periph.name, name: c.reg.name, addr: c.reg.addr >>> 0 }, init));
+        value = r.value === undefined ? null : r.value; why = r.why || '';
+      } catch (e) { why = `not read: the target did not answer${e && e.message ? ` (${e.message})` : ''}`; }
     }
+    const ds = chip === 'rp2350' ? require('./datasheet').find(`${c.periph.name}.${c.reg.name}`) : null;
+    return { name: `${c.periph.name}.${c.reg.name}`, page: ds ? ds.page - 1 : null, addr: c.reg.addr >>> 0, desc: (rd && rd.d) || c.reg.desc || '', access: (rd && rd.a) || '', fields: (rd && rd.f) || [], value, why };
   }
 
   // a register's value, unless reading it would change it or its peripheral is in reset
@@ -163,12 +189,9 @@ class Inspector {
     const ix = this.lang.index();
     const c = ix.classify(name);
     if (c.kind === 'register') {
-      const chip = this.forth.chip() || require('../boards').chipOf(this.lang.board());
-      const pd = periphData(chip)[c.periph.name];
-      const rd = pd && pd.regs.find(x => x.n === c.reg.name);
-      const value = await this.read(c.reg.addr, { periph: c.periph.name, name: c.reg.name, addr: c.reg.addr >>> 0 });
-      p.title = `${c.periph.name}.${c.reg.name}`;
-      p.webview.html = registerHtml({ name: `${c.periph.name}.${c.reg.name}`, addr: c.reg.addr, desc: (rd && rd.d) || c.reg.desc, access: rd && rd.a, fields: rd && rd.f, value, why: this.forth.connected ? 'not read: read side effects, write-only, or peripheral in reset' : 'not connected' });
+      const r = await this.regData(name);
+      p.title = r.name;
+      p.webview.html = registerHtml(r);
       return;
     }
     let w;

@@ -8,8 +8,8 @@
 \ type: SYSCFG
 $40008000 CONSTANT SYSCFG
 $40008000 CONSTANT SYSCFG.PROC_CONFIG              \ Configuration for processors
-$40008004 CONSTANT SYSCFG.PROC_IN_SYNC_BYPASS      \ For each bit, if 1, bypass the input synchronizer between th
-$40008008 CONSTANT SYSCFG.PROC_IN_SYNC_BYPASS_HI   \ For each bit, if 1, bypass the input synchronizer between th
+$40008004 CONSTANT SYSCFG.PROC_IN_SYNC_BYPASS      \ For each bit, if 1, bypass the input synchronizer between...
+$40008008 CONSTANT SYSCFG.PROC_IN_SYNC_BYPASS_HI   \ For each bit, if 1, bypass the input synchronizer between...
 $4000800C CONSTANT SYSCFG.DBGFORCE                 \ Directly control the chip SWD debug port
-$40008010 CONSTANT SYSCFG.MEMPOWERDOWN             \ Control PD pins to memories. Set high to put memories to a l
+$40008010 CONSTANT SYSCFG.MEMPOWERDOWN             \ Control PD pins to memories. Set high to put memories to...
 $40008014 CONSTANT SYSCFG.AUXCTRL                  \ Auxiliary system control register

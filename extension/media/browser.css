@@ -1,0 +1,154 @@
+/* The Memory tab: the memory browser (src/memory.js draws its parts). Every rule is
+   scoped to #t-Memory so it cannot change the other tabs. */
+#t-Memory{--accent:var(--m-accent);--accent-soft:var(--m-accent-soft);--accent-bg:color-mix(in srgb,var(--m-accent) 16%,transparent);--accent-sel:color-mix(in srgb,var(--m-accent) 32%,transparent);
+--kern:var(--m-kernel);--dict:var(--m-yours);--stack:var(--m-dstack);--tab:var(--m-block);--other:var(--m-kernel);--free:var(--m-free);--dup:var(--m-danger);
+--card:var(--vscode-editorWidget-background);--line:var(--vscode-panel-border);--dim:var(--vscode-descriptionForeground)}
+#t-Memory{margin:0;font-family:var(--vscode-font-family);font-size:13px;color:var(--vscode-foreground);background:var(--vscode-editor-background)}
+#t-Memory .meta{color:var(--dim)}
+#t-Memory .warn{color:var(--accent)}
+#t-Memory .bad{color:var(--vscode-errorForeground)}
+#t-Memory h3{font-size:12px;font-weight:600;margin:16px 0 8px;color:var(--vscode-foreground)}
+#t-Memory a{color:var(--accent);cursor:pointer;text-decoration:none}
+#t-Memory a:hover{color:var(--accent-soft)}
+#t-Memory a.weak{color:var(--dim)}
+#t-Memory input{background:var(--vscode-input-background);color:var(--vscode-input-foreground);border:1px solid var(--vscode-input-border,var(--line));border-radius:4px;font-family:var(--vscode-editor-font-family);font-size:12px;padding:5px 8px}
+#t-Memory input:focus{outline:1px solid var(--accent)}
+#t-Memory input[type=checkbox]{accent-color:var(--accent)}
+#t-Memory #btext{width:20em}
+#t-Memory button{font:inherit;background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);border:none;padding:5px 12px;cursor:pointer;border-radius:4px}
+#t-Memory button:hover{filter:brightness(1.15)}
+#t-Memory button:disabled{opacity:.4;cursor:default;filter:none}
+#t-Memory #bgo{background:var(--accent);color:var(--m-on-accent)}
+#t-Memory .tabs{display:inline-flex;border:1px solid var(--line);border-radius:4px;overflow:hidden}
+#t-Memory .tabs button{background:none;color:var(--vscode-foreground);border-radius:0;border-left:1px solid var(--line)}
+#t-Memory .tabs button:first-child{border-left:none}
+#t-Memory .tabs button.on{background:var(--accent);color:var(--m-on-accent)}
+#t-Memory #bmapv,#t-Memory #bstatus,#t-Memory #bpins,#t-Memory #bmain{padding:0 16px}
+#t-Memory #bmapv{padding-top:12px}
+#t-Memory .grow{flex-grow:1}
+#t-Memory .mono{font-family:var(--vscode-editor-font-family)}
+#t-Memory .strip{display:flex;flex-direction:column;gap:6px}
+#t-Memory .shead{display:flex;align-items:center;gap:12px;font-size:12px}
+#t-Memory .shead .tabs button{padding:3px 12px}
+#t-Memory .where{font-size:12px}
+#t-Memory .where b{color:var(--vscode-foreground);font-weight:500}
+#t-Memory .where .hi{color:var(--vscode-foreground)}
+#t-Memory .zseg.per{background:var(--tab);opacity:1}
+#t-Memory .zseg.fill{background:var(--accent-bg);color:var(--vscode-foreground)}
+#t-Memory .zseg.fill i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+#t-Memory .zseg.fill span,#t-Memory .zseg.fill small,#t-Memory .zseg.fill em{position:relative}
+#t-Memory .area{display:flex;align-items:center;gap:12px;margin:6px 0}
+#t-Memory .an{width:6.5em;font-size:12px;font-weight:600;color:var(--vscode-foreground)}
+#t-Memory .zbar{display:flex;height:48px;gap:2px}
+#t-Memory .zseg{position:relative;overflow:hidden;cursor:pointer;border-radius:3px;padding:6px 8px;display:flex;flex-direction:column;justify-content:center;min-width:0;color:#fff}
+#t-Memory .zseg span,#t-Memory .zseg small,#t-Memory .zseg em{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#t-Memory .zseg span{font-weight:600;font-size:12px}
+#t-Memory .zseg small{font-size:11px;font-family:var(--vscode-editor-font-family);opacity:.85}
+#t-Memory .zseg.gap,#t-Memory .zseg.free{color:var(--dim)}
+#t-Memory .zseg.cur{outline:2px solid var(--accent);outline-offset:-2px}
+#t-Memory .zseg:hover{outline:1px solid var(--accent);outline-offset:-1px}
+#t-Memory .zbar .mk{top:0;bottom:0}
+#t-Memory .bar{flex:1;display:flex;height:24px;position:relative;background:var(--card);border-radius:4px;overflow:visible}
+#t-Memory .seg{height:100%;cursor:pointer;position:relative;border-right:1px solid var(--vscode-editor-background);overflow:hidden}
+#t-Memory .seg:hover{outline:1px solid var(--accent);outline-offset:-1px}
+#t-Memory .seg:first-child{border-radius:4px 0 0 4px}
+#t-Memory .seg:last-of-type{border-radius:0 4px 4px 0}
+#t-Memory .seg i{position:absolute;left:0;top:0;bottom:0;background:var(--accent)}
+#t-Memory .gap{background:var(--card)}
+#t-Memory .kern,#t-Memory .sw.kern{background:var(--kern)}
+#t-Memory .dict,#t-Memory .sw.dict{background:var(--dict)}
+#t-Memory .seg.dict:has(i){background:var(--accent-bg)}
+#t-Memory .stack,#t-Memory .sw.stack{background:var(--stack)}
+#t-Memory .tab,#t-Memory .sw.tab{background:var(--tab)}
+#t-Memory .free{background:var(--card)}
+#t-Memory .sw.free{background:var(--free)}
+#t-Memory .per{background:var(--kern);opacity:.45}
+#t-Memory .other,#t-Memory .sw.other{background:var(--other)}
+#t-Memory .sw{display:inline-block;width:10px;height:10px;margin:0 6px 0 12px;vertical-align:-1px}
+#t-Memory .mk{position:absolute;top:-3px;bottom:-3px;width:2px;background:var(--vscode-foreground);font-size:0}
+#t-Memory .mk.you{background:var(--accent);width:3px}
+#t-Memory .zseg em{font-style:normal;font-size:11px}
+#t-Memory .legend{font-size:12px;margin:6px 0 4px calc(6.5em + 12px);line-height:1.9}
+#t-Memory .legend b{color:var(--vscode-foreground);font-weight:600}
+#t-Memory .legend a{color:var(--dim)}
+#t-Memory .legend a:hover{color:var(--vscode-foreground)}
+#t-Memory .budget .w1{background:var(--accent)}
+#t-Memory .budget .w2{background:var(--accent-soft)}
+#t-Memory .budget .dupw{background:var(--dup)}
+#t-Memory .budget .free{background:var(--card)}
+#t-Memory .budget div{height:100%;cursor:pointer;border-right:1px solid var(--vscode-editor-background)}
+#t-Memory #bstatus{margin:4px 0 10px;font-size:12px}
+#t-Memory #bstatus.bad{color:var(--vscode-errorForeground)}
+#t-Memory #bmain>div.meta,#t-Memory #bpins>div.meta{font-size:12px;margin-bottom:6px}
+#t-Memory table{border-collapse:collapse;font-family:var(--vscode-editor-font-family);font-size:12px;margin-bottom:16px}
+#t-Memory td,#t-Memory th{padding:4px 16px 4px 0;text-align:left;vertical-align:top;white-space:nowrap;line-height:18px}
+#t-Memory th{font-weight:500;font-family:var(--vscode-font-family);color:var(--dim);border-bottom:1px solid var(--line)}
+#t-Memory tr:hover td{background:var(--card)}
+#t-Memory td.a a{color:var(--dim)}
+#t-Memory td.a a:hover{color:var(--vscode-foreground)}
+#t-Memory td.f,#t-Memory td.f a{color:var(--accent-soft);font-weight:500}
+#t-Memory td.d{text-align:right}
+#t-Memory td.v,#t-Memory span.v{cursor:text}
+#t-Memory tr.hit td{background:var(--accent-sel);color:var(--vscode-foreground)}
+#t-Memory tr.sep td{padding-top:10px;font-weight:600;border-top:1px solid var(--line);font-family:var(--vscode-font-family)}
+#t-Memory td.pin a{opacity:0;text-decoration:none}
+#t-Memory tr:hover td.pin a{opacity:.8}
+#t-Memory .chg{animation:bflash 1.6s ease-out}
+#t-Memory .hx{letter-spacing:.02em}
+#t-Memory .asc{color:var(--dim)}
+@keyframes bflash{from{background:var(--accent);color:var(--m-on-accent)}to{background:transparent}}
+
+/* Design review 2: toolbar, live switch, rows beside the address info */
+#t-Memory .btop{display:flex;gap:8px;align-items:center;flex-wrap:wrap;padding:10px 16px;background:var(--card);border-bottom:1px solid var(--line)}
+#t-Memory #btext{width:22em}
+#t-Memory #bgo{background:var(--accent);color:var(--m-on-accent);font-weight:600}
+#t-Memory .ib{padding:5px 9px}
+#t-Memory #bmap{font-size:12px}
+#t-Memory .lsw{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:var(--dim);cursor:pointer}
+#t-Memory .lsw input{display:none}
+#t-Memory .lsw .knob{width:26px;height:14px;border-radius:7px;background:var(--line);position:relative}
+#t-Memory .lsw .knob::after{content:'';position:absolute;left:2px;top:2px;width:10px;height:10px;border-radius:50%;background:var(--vscode-foreground)}
+#t-Memory .lsw input:checked+.knob{background:var(--m-live)}
+#t-Memory .lsw input:checked+.knob::after{left:14px;background:#fff}
+#t-Memory .lsw input:checked~span{color:var(--vscode-foreground)}
+#t-Memory .bbody{display:flex;gap:16px;align-items:flex-start;padding:0 16px 16px}
+#t-Memory .bmainw{flex:1 1 auto;min-width:0;overflow-x:auto}
+#t-Memory #bpins,#t-Memory #bmain{padding:0}
+#t-Memory #binfo{flex:0 0 260px;position:sticky;top:calc(var(--navh, 36px) + 8px);background:var(--card);border:1px solid var(--line);border-radius:6px;padding:4px 12px 10px;font-size:12px}
+#t-Memory #binfo{display:block}
+#t-Memory #binfo:empty{display:none}
+#t-Memory #binfo h3{margin:10px 0 6px;font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--dim)}
+#t-Memory #binfo h4{margin:8px 0 4px;font-size:12px;font-weight:600}
+#t-Memory table.kv{margin:0;font-size:12px}
+#t-Memory table.kv td{padding:2px 10px 2px 0;white-space:normal;border:none}
+#t-Memory table.kv td.k{color:var(--dim);font-family:var(--vscode-font-family)}
+#t-Memory table.kv tr:hover td{background:none}
+#t-Memory .refs{display:flex;flex-wrap:wrap;gap:4px 10px;font-family:var(--vscode-editor-font-family)}
+#t-Memory #bmain table{border:1px solid var(--line);border-radius:4px}
+#t-Memory #bmain td,#t-Memory #bmain th{padding-left:10px;border-bottom:1px solid color-mix(in srgb,var(--line) 50%,transparent)}
+@media (max-width:820px){#t-Memory .bbody{flex-direction:column}#t-Memory #binfo{position:static;flex:none;width:auto}}
+/* the region tabs: underlined, as the Overview's own */
+#t-Memory .shead .tabs{border:none;border-radius:0;gap:4px}
+#t-Memory .shead .tabs button{border:none;border-bottom:2px solid transparent;padding:4px 12px;color:var(--dim)}
+#t-Memory .shead .tabs button.on{background:none;color:var(--vscode-foreground);border-bottom-color:var(--accent)}
+/* Bytes: each byte coloured by the part of the word it is in */
+#t-Memory table.bytes .hx i{font-style:normal}
+#t-Memory .p-link{color:var(--m-kernel)}
+#t-Memory .p-name{color:var(--accent)}
+#t-Memory .p-code{color:var(--vscode-foreground)}
+#t-Memory table.bytes .hx i:not([class*="p-"]){color:var(--dim)}
+#t-Memory .bkey{display:flex;gap:14px;font-size:11.5px;margin:0 0 6px}
+#t-Memory .bkey .sw{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:5px;vertical-align:-1px}
+#t-Memory .sw.p-link{background:var(--m-kernel)} #t-Memory .sw.p-name{background:var(--accent)} #t-Memory .sw.p-code{background:var(--vscode-foreground)} #t-Memory .sw.p-other{background:var(--dim)}
+/* the address panel's buttons, the footer */
+#t-Memory .bacts{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+#t-Memory .bacts button{background:var(--vscode-button-secondaryBackground);color:var(--vscode-button-secondaryForeground);border:1px solid var(--line);border-radius:4px;padding:4px 10px;cursor:pointer}
+#t-Memory .ins{color:var(--m-insn)}
+/* the region of the address shown, named once above the rows; the address panel's heading */
+#t-Memory .strip{gap:10px}
+#t-Memory .where{font-size:12px;padding:2px 0 8px}
+#t-Memory .where b{font-weight:600}
+#t-Memory #binfo h4{font-family:var(--vscode-editor-font-family);font-size:13px;margin:10px 0 8px}
+#t-Memory #binfo table.kv{width:100%;table-layout:fixed}
+#t-Memory #binfo table.kv td.k{width:42%}
+#t-Memory table.kv td:last-child{font-family:var(--vscode-editor-font-family)}

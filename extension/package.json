@@ -2,7 +2,7 @@
   "name": "littleforth",
   "displayName": "littleFORTH",
   "description": "A small, native Forth for microcontrollers, with live, interactive development and debugging in VS Code.",
-  "version": "0.6.2",
+  "version": "0.6.3",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -26,7 +26,7 @@
   "capabilities": {
     "untrustedWorkspaces": {
       "supported": false,
-      "description": "littleFORTH talks to a board, flashes it and can start a GDB server; it runs only in folders you trust."
+      "description": "littleFORTH connects to a target, writes its flash and can start a GDB server. It runs only in trusted folders."
     }
   },
   "activationEvents": [
@@ -71,48 +71,48 @@
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Serial port (e.g. COM3) if forth.json has none. Empty: detected by USB ID, else prompted."
+          "description": "The serial port, such as COM3, used when forth.json gives none. If this is empty, the port is found by its USB ID, or is asked for."
         },
         "forth.board": {
           "type": "string",
           "default": "",
-          "description": "Board for register names when offline with no forth.json (name as in the Board view). Empty: the first supported board."
+          "description": "The board whose register names are used when no target is connected and forth.json gives no board. Give the name as the Target view shows it. If this is empty, the first supported board is used."
         },
         "forth.unknownWords": {
           "type": "boolean",
           "default": true,
-          "description": "Warn on unknown words and use before definition."
+          "description": "Mark a word that is not defined, or that is used before its definition."
         },
         "forth.stackLens": {
           "type": "boolean",
           "default": true,
-          "description": "Show the stack after each line (from stack comments); warn on stack errors."
+          "description": "Show the stack after each line, calculated from the stack comments, and mark stack errors."
         },
         "forth.hotReload": {
           "type": "boolean",
           "default": true,
-          "description": "On saving a sent file, resend changed words and their dependants."
+          "description": "When a file that was sent is saved, send the words that changed and the words that use them."
         },
         "forth.liveValues": {
           "type": "boolean",
           "default": true,
-          "description": "Show live register and VARIABLE values at the end of lines that name them."
+          "description": "Show the value of each register and VARIABLE at the end of the lines that name it, read while the target runs."
         },
         "forth.gdbServer": {
           "type": "string",
           "default": "localhost:3333",
-          "description": "The debugger's GDB server (OpenOCD, J-Link GDB server), when forth.json gives none."
+          "description": "The GDB server that the debugger uses (OpenOCD or J-Link GDB server) when forth.json gives none."
         },
         "forth.startOpenocd": {
           "type": "boolean",
           "default": true,
-          "description": "Start OpenOCD on attach if nothing listens on localhost:3333 (Pico SDK build, else PATH)."
+          "description": "Start OpenOCD when the debugger attaches and no GDB server listens on localhost:3333. The Pico SDK's OpenOCD is used if it is installed, otherwise the one on the PATH."
         },
         "forth.openocd": {
           "type": "string",
           "default": "",
           "scope": "machine",
-          "description": "Custom GDB server command line, run on attach (e.g. \"C:\\...\\openocd.exe\" -s \"C:\\...\\scripts\" -f ...). Empty: the board's default."
+          "description": "The command line that starts another GDB server when the debugger attaches (such as \"C:\\...\\openocd.exe\" -s \"C:\\...\\scripts\" -f ...). If this is empty, the board's own command line is used."
         }
       }
     },
@@ -165,12 +165,12 @@
       },
       {
         "command": "forth.restartEscape",
-        "title": "Restart Holding Escape (skip TURNKEY)",
+        "title": "Reset Holding Escape (skip TURNKEY)",
         "category": "Forth"
       },
       {
         "command": "forth.restartSafe",
-        "title": "Restart in Safe Mode (skip the saved image)",
+        "title": "Reset in Safe Mode (skip the saved dictionary)",
         "category": "Forth"
       },
       {
@@ -186,7 +186,7 @@
       },
       {
         "command": "forth.menu",
-        "title": "Board Menu",
+        "title": "Target Menu",
         "category": "Forth"
       },
       {
@@ -210,6 +210,17 @@
         "title": "Open the Scope",
         "category": "Forth",
         "icon": "$(graph-line)"
+      },
+      {
+        "command": "forth.datasheet",
+        "title": "Datasheet",
+        "category": "Forth",
+        "icon": "$(book)"
+      },
+      {
+        "command": "forth.datasheetAtCursor",
+        "title": "Show in Datasheet",
+        "category": "Forth"
       },
       {
         "command": "forth.plotAtCursor",
@@ -261,13 +272,41 @@
         "title": "Show in Memory",
         "category": "Forth",
         "icon": "$(file-binary)"
+      },
+      {
+        "command": "forth.examples.open",
+        "title": "Open Example",
+        "category": "Forth"
+      },
+      {
+        "command": "forth.examples.copy",
+        "title": "Copy to Workspace",
+        "category": "Forth",
+        "icon": "$(copy)"
+      },
+      {
+        "command": "forth.examples.send",
+        "title": "Send to Target",
+        "category": "Forth",
+        "icon": "$(arrow-right)"
+      },
+      {
+        "command": "forth.examples.copyAll",
+        "title": "Copy All Examples to the Workspace",
+        "category": "Forth",
+        "icon": "$(new-folder)"
+      },
+      {
+        "command": "forth.docs.open",
+        "title": "Open Document",
+        "category": "Forth"
       }
     ],
     "viewsContainers": {
       "activitybar": [
         {
           "id": "forth",
-          "title": "Forth",
+          "title": "littleFORTH",
           "icon": "media/forth.svg"
         }
       ]
@@ -276,7 +315,7 @@
       "forth": [
         {
           "id": "forth.board",
-          "name": "Board"
+          "name": "Target"
         },
         {
           "id": "forth.stacks",
@@ -286,6 +325,14 @@
         {
           "id": "forth.words",
           "name": "Words"
+        },
+        {
+          "id": "forth.examples",
+          "name": "Examples"
+        },
+        {
+          "id": "forth.docs",
+          "name": "Documents"
         }
       ]
     },
@@ -299,6 +346,11 @@
         {
           "command": "forth.profile",
           "when": "resourceLangId == forth && forth.connected && !inDebugMode",
+          "group": "navigation"
+        },
+        {
+          "command": "forth.examples.copy",
+          "when": "resourceScheme == forth-example",
           "group": "navigation"
         }
       ],
@@ -322,6 +374,11 @@
           "command": "forth.console",
           "when": "view == forth.board",
           "group": "navigation"
+        },
+        {
+          "command": "forth.examples.copyAll",
+          "when": "view == forth.examples",
+          "group": "navigation"
         }
       ],
       "editor/title/run": [
@@ -335,6 +392,22 @@
         {
           "command": "forth.menu",
           "when": "false"
+        },
+        {
+          "command": "forth.examples.open",
+          "when": "false"
+        },
+        {
+          "command": "forth.examples.send",
+          "when": "resourceScheme == forth-example"
+        },
+        {
+          "command": "forth.examples.copy",
+          "when": "resourceScheme == forth-example"
+        },
+        {
+          "command": "forth.docs.open",
+          "when": "false"
         }
       ],
       "editor/context": [
@@ -344,9 +417,14 @@
           "group": "navigation@1"
         },
         {
+          "command": "forth.datasheetAtCursor",
+          "when": "editorLangId == forth && forth.inDatasheet",
+          "group": "navigation@2"
+        },
+        {
           "command": "forth.plotAtCursor",
           "when": "editorLangId == forth",
-          "group": "navigation@2"
+          "group": "navigation@3"
         }
       ],
       "view/item/context": [
@@ -359,6 +437,16 @@
           "command": "forth.memory",
           "when": "view == forth.words && viewItem == word",
           "group": "inline"
+        },
+        {
+          "command": "forth.examples.copy",
+          "when": "view == forth.examples && viewItem =~ /^example/",
+          "group": "inline@1"
+        },
+        {
+          "command": "forth.examples.send",
+          "when": "view == forth.examples && viewItem == example",
+          "group": "inline@2"
         }
       ],
       "debug/variables/context": [
@@ -396,7 +484,8 @@
       "[forth]": {
         "editor.tabSize": 4,
         "editor.insertSpaces": true,
-        "editor.detectIndentation": false
+        "editor.detectIndentation": false,
+        "editor.semanticHighlighting.enabled": true
       },
       "editor.semanticTokenColorCustomizations": {
         "rules": {
@@ -661,9 +750,6 @@
             }
           ]
         }
-      },
-      "[forth]": {
-        "editor.semanticHighlighting.enabled": true
       }
     },
     "semanticTokenModifiers": [
@@ -731,12 +817,12 @@
             "properties": {
               "gdb": {
                 "type": "string",
-                "description": "The GDB server, host:port. At localhost:3333 OpenOCD is started for the board if nothing listens.",
+                "description": "The GDB server, as host:port. For localhost:3333, OpenOCD is started if no server listens there.",
                 "default": "localhost:3333"
               },
               "stopOnAttach": {
                 "type": "boolean",
-                "description": "Halt after attach (else run to the first breakpoint).",
+                "description": "Halt the target after attaching. Otherwise it runs to the first breakpoint.",
                 "default": false
               }
             }
@@ -765,6 +851,98 @@
       {
         "language": "forth"
       }
+    ],
+    "colors": [
+      {
+        "id": "littleforth.amber",
+        "description": "littleFORTH palette: amber (media/palette.css)",
+        "defaults": {
+          "dark": "#FDB022",
+          "light": "#B97700",
+          "highContrast": "#FFC24D",
+          "highContrastLight": "#8A5A00"
+        }
+      },
+      {
+        "id": "littleforth.green",
+        "description": "littleFORTH palette: green (media/palette.css)",
+        "defaults": {
+          "dark": "#7BD88F",
+          "light": "#2E8B3E",
+          "highContrast": "#89F0A0",
+          "highContrastLight": "#1F6B2C"
+        }
+      },
+      {
+        "id": "littleforth.red",
+        "description": "littleFORTH palette: red (media/palette.css)",
+        "defaults": {
+          "dark": "#E5534B",
+          "light": "#C93C37",
+          "highContrast": "#FF6B63",
+          "highContrastLight": "#A3201B"
+        }
+      },
+      {
+        "id": "littleforth.grey",
+        "description": "littleFORTH palette: grey (media/palette.css)",
+        "defaults": {
+          "dark": "#6E6E73",
+          "light": "#A0A0A6",
+          "highContrast": "#8C8C92",
+          "highContrastLight": "#6E6E73"
+        }
+      },
+      {
+        "id": "littleforth.blue",
+        "description": "littleFORTH palette: blue (media/palette.css)",
+        "defaults": {
+          "dark": "#4A8AD4",
+          "light": "#2F6DB5",
+          "highContrast": "#6FA8FF",
+          "highContrastLight": "#1F4F8F"
+        }
+      },
+      {
+        "id": "littleforth.teal",
+        "description": "littleFORTH palette: teal (media/palette.css)",
+        "defaults": {
+          "dark": "#3E9E8E",
+          "light": "#23806F",
+          "highContrast": "#4FD1BC",
+          "highContrastLight": "#145E52"
+        }
+      },
+      {
+        "id": "littleforth.violet",
+        "description": "littleFORTH palette: violet (media/palette.css)",
+        "defaults": {
+          "dark": "#A07FE0",
+          "light": "#7A55B8",
+          "highContrast": "#C3A6FF",
+          "highContrastLight": "#5A3A94"
+        }
+      },
+      {
+        "id": "littleforth.pink",
+        "description": "littleFORTH palette: pink (media/palette.css)",
+        "defaults": {
+          "dark": "#E0699A",
+          "light": "#B8446E",
+          "highContrast": "#FF8FBD",
+          "highContrastLight": "#8E2E52"
+        }
+      },
+      {
+        "id": "littleforth.orange",
+        "description": "littleFORTH palette: orange (media/palette.css)",
+        "defaults": {
+          "dark": "#E8873A",
+          "light": "#B85F14",
+          "highContrast": "#FFA35C",
+          "highContrastLight": "#8A4300"
+        }
+      }
     ]
   },
   "dependencies": {
@@ -790,6 +968,7 @@
     "theme": "dark"
   },
   "devDependencies": {
+    "pdfjs-dist": "4.10.38",
     "vscode-oniguruma": "^2.0.1",
     "vscode-textmate": "^9.2.0"
   }

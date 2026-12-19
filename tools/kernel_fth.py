@@ -3,7 +3,7 @@
 Forth that needs them (lib/save.fth): read from build/BOARD.elf and from the
 compiler with the board's own flags (as tools/vscode_data.py does).
 
-  kernel_fth.py pico2 lib/rp2350/drivers/kernel.fth   (kept in the repo; check.sh checks it is current)
+  kernel_fth.py pico2 lib/rp2350/system/kernel.fth   (kept in the repo; check.sh checks it is current)
   kernel_fth.py an505 build/an505-kernel.fth          (the M33 test board)
 """
 import os, subprocess, sys

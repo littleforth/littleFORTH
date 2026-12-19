@@ -92,7 +92,8 @@ const THROW = {
   '-1': 'ABORT', '-2': 'ABORT"', '-3': 'stack overflow', '-4': 'stack underflow',
   '-8': 'dictionary overflow', '-13': 'undefined word', '-14': 'compile-only word',
   '-17': 'pictured output overflow', '-18': 'line too long', '-19': 'name too long',
-  '-10': 'division by zero', '-24': 'invalid number',
+  '-10': 'division by zero', '-22': 'control structure mismatch', '-24': 'invalid number',
+  '-28': 'user interrupt', '-56': 'QUIT',
 };
 function throwText(code) { return THROW[code] || 'error'; }
 

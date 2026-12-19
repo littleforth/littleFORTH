@@ -110,11 +110,12 @@ function reportHtml(phrase, t, kind, ms) {
 <td class="a">${pct(w.n).toFixed(1)}%</td><td style="width:50%"><div class="bar" style="width:${pct(w.n).toFixed(1)}%"></div></td><td class="a meta">${w.n}</td></tr>`).join('');
   return `<!doctype html><html><head><meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${n}';">
-<style>body{font-family:var(--vscode-font-family);color:var(--vscode-foreground);padding:8px 16px;max-width:900px}
+<style>${require('./views').palette()}
+body{font-family:var(--vscode-font-family);color:var(--vscode-foreground);padding:8px 16px;max-width:900px}
 h1{font-size:16px;font-weight:600}h1 code{font-family:var(--vscode-editor-font-family)}.meta{color:var(--vscode-descriptionForeground)}
 table{border-collapse:collapse;width:100%;font-family:var(--vscode-editor-font-family);margin-top:10px}td{padding:3px 8px 3px 0}
 td.a{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap}td.f{white-space:nowrap}
-.bar{height:10px;background:linear-gradient(90deg,#f5c542,#ff6b3d);border-radius:2px}a{color:var(--vscode-textLink-foreground);cursor:pointer}</style></head><body>
+.bar{height:10px;background:linear-gradient(90deg,var(--m-heat-lo),var(--m-heat-hi));border-radius:2px}a{color:var(--vscode-textLink-foreground);cursor:pointer}</style></head><body>
 <h1>Profile of <code>${esc(phrase)}</code></h1>
 <div class="meta">${t.total} samples in ${(ms / 1000).toFixed(1)} s · ${esc(kind)} · ${pct(t.idle).toFixed(0)}% outside any word (the kernel's own code)</div>
 <table>${rows || '<tr><td class="meta">No samples fell in a word.</td></tr>'}</table>

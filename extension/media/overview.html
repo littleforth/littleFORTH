@@ -1,0 +1,71 @@
+<nav><span class="logo"><i></i>little<b>FORTH</b></span><span class="hist"><button id="hback" title="Back" disabled>‹</button><button id="hfwd" title="Forward" disabled>›</button></span><button data-tab="Words">Words</button><button data-tab="Map">Map</button><button data-tab="Memory">Memory</button><button data-tab="Inspect">Inspect</button><button data-tab="Pins">Pins</button><button data-tab="Analog">Analog</button><button data-tab="PWM">PWM</button><button data-tab="Buses">Buses</button><span class="grow"></span><span class="pill" id="conn"></span></nav>
+
+<section class="pane" id="t-Words">
+<div class="mhead"><span class="mtitle">Words</span><span class="dim" id="wsub"></span></div>
+<div class="body">
+<div class="left">
+<div class="search"><input id="q" type="search" placeholder="Find a word by name, stack comment or text" autocomplete="off"><a data-all="open">Expand all</a><a data-all="shut">Collapse all</a></div>
+<div id="wlist"></div>
+</div>
+<aside id="wdetail"></aside>
+</div>
+</section>
+
+<section class="pane" id="t-Map">
+<div class="mhead"><span class="mtitle">Map</span><span class="dim" id="msub"></span><span class="grow"></span><a data-goto="" id="mopen">Open in Memory</a></div>
+<div id="left"></div>
+</section>
+
+<section class="pane" id="t-Memory">
+<div class="btop">
+<input id="btext" class="mono" placeholder="HERE, a word, ' WORD, a register, $2000 …" title="An address in Forth: HITS, ' BLINK, SIO.GPIO_OUT, HERE 64 -, $20002140">
+<button id="bgo">Go</button>
+<span class="tabs" id="blens"><button data-lens="forth">Forth</button><button data-lens="cells">Cells</button><button data-lens="bytes">Bytes</button><button data-lens="code">Code</button></span>
+<button id="bprev" class="ib" title="Earlier">↑</button><button id="bnext" class="ib" title="Later">↓</button>
+<span class="grow"></span>
+<label class="lsw" title="Read the rows shown again every second while no program runs"><input type="checkbox" id="blive"><span class="knob"></span><span id="blivet">Live</span></label>
+</div>
+<div id="bmapv"></div>
+<div id="bstatus" class="meta"></div>
+<div class="bbody"><div class="bmainw"><div id="bpins"></div><div id="bmain"></div></div><aside id="binfo"></aside></div>
+</section>
+
+<section class="pane" id="t-Inspect">
+<div class="ihead">
+<span class="big" id="iname">—</span><span class="mono dim" id="istack"></span><span class="dim" id="ihelp"></span><span class="grow"></span>
+<span id="ifile"></span>
+<input id="iq" class="mono" placeholder="Inspect a word" autocomplete="off">
+<button id="iagain" title="Read again" aria-label="Read again"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M13 8a5 5 0 1 1-1.6-3.7L13 5.8M13 2.6v3.2H9.8"/></svg></button>
+</div>
+<div class="iacts"><button class="btn alt" id="iwidths">Reset widths</button></div>
+<div id="ibody"><div class="why dim">No word selected.</div></div>
+</section>
+
+<section class="pane" id="t-Pins">
+<div class="ptools"><span class="mtitle">Pins</span><div class="seg3"><button data-pview="Board">Board</button><button data-pview="Traces">Traces</button></div>
+<span class="dim" id="phint"></span><span class="grow"></span><span class="dim" id="pstat"></span>
+<span id="pctl"><span class="dim">window</span><div class="seg3"><button data-win="5">5 s</button><button data-win="20">20 s</button><button data-win="60">60 s</button></div>
+<button class="btn alt" id="ppause">Pause</button></span></div>
+<div id="pv-Traces">
+<div class="pgrid phead dim"><span>pin</span><span>function</span><span>now</span><div class="ends"><span id="pfrom"></span><span>now</span></div></div>
+<div id="prows"></div>
+<div class="pmore"><button class="dash" id="padd">+ Add GPIO</button><input id="pnew" placeholder="GP number" hidden autocomplete="off"><button class="dash" id="pall">Show all</button></div>
+<p class="dim note pnote" id="pnote"></p>
+</div>
+<div id="pv-Board"></div>
+</section>
+
+<section class="pane" id="t-Analog">
+<div class="ptools"><button class="btn" id="arun">Start</button><div class="seg3" id="achs"><button data-ach="0">ADC0</button><button data-ach="1">ADC1</button><button data-ach="2">ADC2</button><button data-ach="3">ADC3</button><button data-ach="4">temp</button></div>
+<span class="grow"></span><span class="dim">window</span><div class="seg3"><button data-awin="5">5 s</button><button data-awin="20">20 s</button><button data-awin="60">60 s</button></div></div>
+<div id="lv-Analog"></div>
+</section>
+
+<section class="pane" id="t-PWM">
+<div class="ptools"><span class="dim">Each slice as its registers set it.</span><span class="grow"></span><button class="dash" id="pwmall">Show all 12</button></div>
+<div id="lv-PWM"></div>
+</section>
+
+<section class="pane" id="t-Buses">
+<div id="lv-Buses"></div>
+</section>

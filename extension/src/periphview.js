@@ -60,7 +60,7 @@ async function readPwm(link) {
   const ask = [{ periph: 'PWM', name: 'EN', addr: reg('PWM', 'EN').addr }];
   for (let k = 0; k < 12; k++) for (const n of ['CSR', 'DIV', 'CC', 'TOP']) ask.push({ periph: 'PWM', name: `CH${k}_${n}`, addr: reg('PWM', `CH${k}_${n}`).addr });
   const v = await live.readRegisters(link, 'Pico 2', ask);
-  if (!v.has(ask[0].addr >>> 0)) return { why: 'PWM in reset: no slice is set up.' };
+  if (!v.has(ask[0].addr >>> 0)) return { why: 'The PWM is in reset. No slice is set up.' };
   const g = (n) => v.get(reg('PWM', n).addr >>> 0) >>> 0;
   const pins = byFunc((await readPico2(link)).pins);
   const slices = [];
@@ -86,7 +86,7 @@ function pwmHtml(m, all) {
       const inv = c === 'a' ? s.ainv : s.binv, pins = s.pins[c];
       return `<div class="lch"><span class="mono">${c.toUpperCase()}${pins.length ? ' · ' + pins.map(x => 'GP' + x).join(' ') : ''}</span>`
         + `<span>${pct(s.duty[c])}${inv ? ' · inverted' : ''}</span><span class="dim">CC ${s.cc[c]}</span>`
-        + (s.divmode ? '<span></span>' : `<svg viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="${wave(s.duty[c], s.ph, inv)}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`)
+        + (s.divmode ? '<span></span>' : `<svg viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="${wave(s.duty[c], s.ph, inv)}" fill="none" style="stroke: var(--m-trace-1)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg>`)
         + '</div>';
     }).join('');
     return `<div class="lcard${s.en ? '' : ' off'}">${head}${kv}${ch}</div>`;
@@ -168,7 +168,7 @@ function busHtml(m) {
     kv += `<span class="dim">pins</span><span class="mono">${b.pins.length ? b.pins.join(', ') : 'none'}</span>`;
     return `<div class="lcard${b.reset || !b.en ? ' off' : ''}"><div class="lhead"><b>${b.name}</b><span class="dim">${state}</span></div><div class="kvr">${kv}</div></div>`;
   });
-  return `<div class="lcards">${cards.join('')}</div><p class="dim note pnote">From each block's settings and status registers. The data registers are not read: a read would take a byte from the FIFO before the program sees it. The I2C clock rate is approximate (the rise and fall times add to it).</p>`;
+  return `<div class="lcards">${cards.join('')}</div><p class="dim note pnote">From each block's settings and status registers. The data registers are not read, because a read takes a byte from the FIFO before the program reads it. The I2C clock rate is approximate: the rise and fall times reduce it.</p>`;
 }
 
 // ---- Analog ----
@@ -180,7 +180,7 @@ const celsius = raw => 27 - (volts(raw) - 0.706) / 0.001721;
 // The ADC's state before sampling, or why it can't be sampled
 async function adcState(p) {
   const v = await live.readRegisters(p, 'Pico 2', [{ periph: 'ADC', name: 'CS', addr: ADC_CS }]);
-  if (!v.has(ADC_CS)) return { why: 'ADC in reset: run ADC.INIT on the board first.' };
+  if (!v.has(ADC_CS)) return { why: 'The ADC is in reset. Run ADC.INIT on the target.' };
   return { cs: v.get(ADC_CS) >>> 0 };
 }
 
@@ -217,11 +217,11 @@ function analogHtml(st) {
     const lastRaw = [...samples].reverse().find(s => s.raw[c.n] != null);
     const val = !lastRaw ? '—' : c.n === 4 ? celsius(lastRaw.raw[c.n]).toFixed(1) + ' °C' : volts(lastRaw.raw[c.n]).toFixed(3) + ' V';
     return `<div class="pgrid prow"><span class="g">${c.name}</span><span class="dim">${esc(c.pin)}</span><span class="mono">${shown ? val : ''}</span>`
-      + `<svg viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="${path}" fill="none" stroke="#7FB8E6" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>`;
+      + `<svg viewBox="0 0 1000 40" preserveAspectRatio="none"><path d="${path}" fill="none" style="stroke: var(--m-trace-2)" stroke-width="2" vector-effect="non-scaling-stroke"/></svg></div>`;
   }).join('');
   return (why ? `<div class="why dim">${esc(why)}</div>` : '')
     + `<div class="pgrid phead dim"><span>channel</span><span>input</span><span>now</span><div class="ends"><span>${win} s ago</span><span>now</span></div></div>${rows || '<div class="empty dim pnote">No channel chosen.</div>'}`
-    + `<p class="dim note pnote">${running ? `Sampling: ${rate ? Math.round(rate) + ' conversions/s, ' : ''}the Debug Probe starts each conversion, so the ADC is taken over while this runs; its setting is put back at Stop.` : 'Stopped. Start takes the ADC over: each conversion is started through the Debug Probe, so a program using the ADC meanwhile is disturbed. The pins need ADC.PIN (input buffer off).'} 0 to 4095 is drawn as 0 to ${VREF} V.</p>`;
+    + `<p class="dim note pnote">${running ? `Sampling: ${rate ? Math.round(rate) + ' conversions/s, ' : ''}the Debug Probe starts each conversion, so the ADC is taken over while this runs; its setting is put back at Stop.` : 'Stopped. Start begins conversions through the Debug Probe, which disturbs a program that uses the ADC. Set each pin up with ADC.PIN, which turns its input buffer off.'} 0 to 4095 is drawn as 0 to ${VREF} V.</p>`;
 }
 
 module.exports = { pwmSlice, wave, readPwm, pwmHtml, uartModel, i2cModel, spiModel, readBuses, busHtml, ADC_CH, volts, celsius, adcState, adcSamples, adcRestore, analogHtml, CLK };

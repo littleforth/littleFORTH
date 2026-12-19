@@ -3,12 +3,12 @@
 Each example stands alone. Its first lines give the wiring and the words to
 type. Open the file in VS Code and send it with **Send File**
 (Ctrl+Shift+Enter). The drivers it names in `\ INCLUDE` lines are compiled
-into the firmware, so they are not sent; `flash.fth`, which
-`12-save-turnkey.fth` names, is not in the firmware and is sent.
+into the firmware, so they are not sent. `SAVE`, `EMPTY` and `TURNKEY` are
+in the firmware as well.
 
 | File | Peripheral | What it does |
 |---|---|---|
-| `01-blink.fth` | SIO, through its registers | Flashes an LED, with no driver |
+| `01-blink.fth` | GPIO, TIMER0 | Flashes an LED |
 | `02-gpio.fth` | GPIO | Outputs, inputs, pull-ups and pull-downs, open drain, drive strength |
 | `03-button-irq.fth` | GPIO interrupts | Counts button presses in an interrupt handler |
 | `04-timer-irq.fth` | TIMER0 alarms | Runs a word twice a second, and once after a delay |
@@ -22,6 +22,7 @@ into the firmware, so they are not sent; `flash.fth`, which
 | `12-save-turnkey.fth` | Flash | Keeps words through a reset; runs a word at start-up |
 | `13-code-forth-asm.fth` | Forth assembler | Machine code in Forth's postfix assembler |
 | `14-code-arm-asm.fth` | ARM assembler | Machine code in ARM syntax, assembled by VS Code |
+| `15-registers.fth` | SIO, through its registers | Flashes an LED without a driver |
 
 The notebooks in `notebooks/` introduce the system a cell at a time: open
 one, connect, and run the cells in order.

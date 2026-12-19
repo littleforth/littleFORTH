@@ -7,6 +7,6 @@
 
 \ type: EPPB
 $E0080000 CONSTANT EPPB
-$E0080000 CONSTANT EPPB.NMI_MASK0                  \ NMI mask for IRQs 0 through 31. This register is core-local,
-$E0080004 CONSTANT EPPB.NMI_MASK1                  \ NMI mask for IRQs 0 though 51. This register is core-local,
+$E0080000 CONSTANT EPPB.NMI_MASK0                  \ NMI mask for IRQs 0 through 31. This register is...
+$E0080004 CONSTANT EPPB.NMI_MASK1                  \ NMI mask for IRQs 0 though 51. This register is...
 $E0080008 CONSTANT EPPB.SLEEPCTRL                  \ Nonstandard sleep control register

@@ -7,10 +7,10 @@
 
 \ type: PLL_SYS
 $40050000 CONSTANT PLL_SYS
-$40050000 CONSTANT PLL_SYS.CS                      \ Control and Status GENERAL CONSTRAINTS: Reference clock freq
+$40050000 CONSTANT PLL_SYS.CS                      \ Control and Status GENERAL CONSTRAINTS: Reference clock...
 $40050004 CONSTANT PLL_SYS.PWR                     \ Controls the PLL power modes.
-$40050008 CONSTANT PLL_SYS.FBDIV_INT               \ Feedback divisor (note: this PLL does not support fractional
-$4005000C CONSTANT PLL_SYS.PRIM                    \ Controls the PLL post dividers for the primary output (note:
+$40050008 CONSTANT PLL_SYS.FBDIV_INT               \ Feedback divisor (note: this PLL does not support...
+$4005000C CONSTANT PLL_SYS.PRIM                    \ Controls the PLL post dividers for the primary output...
 $40050010 CONSTANT PLL_SYS.INTR                    \ Raw Interrupts
 $40050014 CONSTANT PLL_SYS.INTE                    \ Interrupt Enable
 $40050018 CONSTANT PLL_SYS.INTF                    \ Interrupt Force

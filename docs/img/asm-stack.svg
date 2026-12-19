@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="456" viewBox="0 0 880 456">
+<style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#1f2328}.h{font-size:16px;font-weight:600}.b{font-size:13px;font-weight:600}.m{font-family:ui-monospace,Consolas,monospace;font-size:13px;font-weight:600}.c{font-family:ui-monospace,Consolas,monospace;font-size:12px}.f{font-size:13px;fill:#6e7781}.s{font-size:12px;fill:#57606a}.d{font-size:11.5px;fill:#57606a}.a{font-family:ui-monospace,Consolas,monospace;font-size:11px;fill:#57606a}</style>
+<defs><marker id="ar" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L 0 10 z" fill="#57606a"/></marker></defs>
+<rect width="880" height="456" rx="8" fill="#f6f8fa"/>
+<text x="40.0" y="26.0" class="h" text-anchor="start">The registers in a CODE word</text>
+<rect x="40.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#ffffff" stroke="#b8bec9"/>
+<text x="65.0" y="75.0" class="m" text-anchor="middle">r0</text>
+<rect x="90.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#ffffff" stroke="#b8bec9"/>
+<text x="115.0" y="75.0" class="m" text-anchor="middle">r1</text>
+<rect x="140.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#ffffff" stroke="#b8bec9"/>
+<text x="165.0" y="75.0" class="m" text-anchor="middle">r2</text>
+<rect x="190.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#ffffff" stroke="#b8bec9"/>
+<text x="215.0" y="75.0" class="m" text-anchor="middle">r3</text>
+<rect x="240.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#eceff3" stroke="#8a94a6"/>
+<text x="265.0" y="75.0" class="m" text-anchor="middle">r4</text>
+<rect x="290.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="315.0" y="67.0" class="m" text-anchor="middle">r5</text>
+<text x="315.0" y="83.0" class="d" text-anchor="middle">psp</text>
+<rect x="340.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="365.0" y="67.0" class="m" text-anchor="middle">r6</text>
+<text x="365.0" y="83.0" class="d" text-anchor="middle">tos</text>
+<rect x="390.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#eceff3" stroke="#8a94a6"/>
+<text x="415.0" y="75.0" class="m" text-anchor="middle">r7</text>
+<rect x="440.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#eceff3" stroke="#8a94a6"/>
+<text x="465.0" y="75.0" class="m" text-anchor="middle">r8</text>
+<rect x="490.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#eceff3" stroke="#8a94a6"/>
+<text x="515.0" y="75.0" class="m" text-anchor="middle">r9</text>
+<rect x="540.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#eceff3" stroke="#8a94a6"/>
+<text x="565.0" y="75.0" class="m" text-anchor="middle">r10</text>
+<rect x="590.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#eceff3" stroke="#8a94a6"/>
+<text x="615.0" y="75.0" class="m" text-anchor="middle">r11</text>
+<rect x="640.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#ffffff" stroke="#b8bec9"/>
+<text x="665.0" y="75.0" class="m" text-anchor="middle">r12</text>
+<rect x="690.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#dbe6fb" stroke="#4a72c4"/>
+<text x="715.0" y="67.0" class="m" text-anchor="middle">r13</text>
+<text x="715.0" y="83.0" class="d" text-anchor="middle">sp</text>
+<rect x="740.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#dbe6fb" stroke="#4a72c4"/>
+<text x="765.0" y="67.0" class="m" text-anchor="middle">r14</text>
+<text x="765.0" y="83.0" class="d" text-anchor="middle">lr</text>
+<rect x="790.0" y="50.0" width="50.0" height="40.0" rx="0" fill="#dbe6fb" stroke="#4a72c4"/>
+<text x="815.0" y="67.0" class="m" text-anchor="middle">r15</text>
+<text x="815.0" y="83.0" class="d" text-anchor="middle">pc</text>
+<rect x="40.0" y="103.0" width="14.0" height="14.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="60.0" y="114.0" class="s" text-anchor="start">data stack: tos, psp</text>
+<rect x="240.0" y="103.0" width="14.0" height="14.0" rx="0" fill="#ffffff" stroke="#b8bec9"/>
+<text x="260.0" y="114.0" class="s" text-anchor="start">free: r0–r3, r12</text>
+<rect x="440.0" y="103.0" width="14.0" height="14.0" rx="0" fill="#eceff3" stroke="#8a94a6"/>
+<text x="460.0" y="114.0" class="s" text-anchor="start">preserve: r4, r7–r11</text>
+<rect x="640.0" y="103.0" width="14.0" height="14.0" rx="0" fill="#dbe6fb" stroke="#4a72c4"/>
+<text x="660.0" y="114.0" class="s" text-anchor="start">machine stack, return, pc</text>
+<text x="40.0" y="170.0" class="h" text-anchor="start">The data stack (Pico 2): 2 40 on the stack, then r0 popd, or tos pushd,</text>
+<text x="200.0" y="208.0" class="b" text-anchor="middle">2 40 on the stack</text>
+<text x="130.0" y="242.0" class="a" text-anchor="end">0x2000_059C</text>
+<rect x="140.0" y="220.0" width="120.0" height="34.0" rx="0" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="200.0" y="242.0" class="d" text-anchor="middle">not an item</text>
+<text x="130.0" y="276.0" class="a" text-anchor="end">0x2000_05A0</text>
+<rect x="140.0" y="254.0" width="120.0" height="34.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="200.0" y="276.0" class="m" text-anchor="middle">2</text>
+<path d="M304.0 271.0 L264.0 271.0" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="308.0" y="275.0" class="m" text-anchor="start">psp</text>
+<text x="130.0" y="310.0" class="a" text-anchor="end">0x2000_05A4</text>
+<rect x="140.0" y="288.0" width="120.0" height="34.0" rx="0" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="200.0" y="310.0" class="d" text-anchor="middle">not an item</text>
+<rect x="140.0" y="336.0" width="120.0" height="34.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="200.0" y="358.0" class="m" text-anchor="middle">tos (r6) = 40</text>
+<text x="450.0" y="208.0" class="b" text-anchor="middle">after  r0 popd,</text>
+<rect x="390.0" y="220.0" width="120.0" height="34.0" rx="0" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="450.0" y="242.0" class="d" text-anchor="middle">not an item</text>
+<rect x="390.0" y="254.0" width="120.0" height="34.0" rx="0" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="450.0" y="276.0" class="d" text-anchor="middle">not an item</text>
+<rect x="390.0" y="288.0" width="120.0" height="34.0" rx="0" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="450.0" y="310.0" class="d" text-anchor="middle">not an item</text>
+<path d="M554.0 305.0 L514.0 305.0" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="558.0" y="309.0" class="m" text-anchor="start">psp</text>
+<rect x="390.0" y="336.0" width="120.0" height="34.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="450.0" y="358.0" class="m" text-anchor="middle">tos (r6) = 40</text>
+<text x="450.0" y="390.0" class="m" text-anchor="middle">r0 = 2</text>
+<text x="700.0" y="208.0" class="b" text-anchor="middle">after  tos pushd,</text>
+<rect x="640.0" y="220.0" width="120.0" height="34.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="700.0" y="242.0" class="m" text-anchor="middle">40</text>
+<path d="M804.0 237.0 L764.0 237.0" fill="none" stroke="#57606a" stroke-width="1.5" marker-end="url(#ar)"/>
+<text x="808.0" y="241.0" class="m" text-anchor="start">psp</text>
+<rect x="640.0" y="254.0" width="120.0" height="34.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="700.0" y="276.0" class="m" text-anchor="middle">2</text>
+<rect x="640.0" y="288.0" width="120.0" height="34.0" rx="0" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="700.0" y="310.0" class="d" text-anchor="middle">not an item</text>
+<rect x="640.0" y="336.0" width="120.0" height="34.0" rx="0" fill="#fff1c4" stroke="#c9a227"/>
+<text x="700.0" y="358.0" class="m" text-anchor="middle">tos (r6) = 40</text>
+<text x="40.0" y="420.0" class="d" text-anchor="start">Full descending: psp points at the second item; the stack grows towards lower addresses, 4 bytes an item.</text>
+<text x="40.0" y="438.0" class="d" text-anchor="start">Empty: psp = 0x2000_05A8.   DEPTH = (0x2000_05A8 − psp) / 4.   The 64 cells are 0x2000_04AC–0x2000_05AB.</text>
+</svg>

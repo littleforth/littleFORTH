@@ -25,24 +25,28 @@ def field(r, fn):
     lsb = num(f.findtext("bitOffset")) if f.findtext("bitOffset") else int(br.strip("[]").split(":")[1])
     return f, lsb
 
-ADDR = [  # (peripheral, register, address used)
-    ("RESETS", "RESET", 0x40020000), ("RESETS", "RESET_DONE", 0x40020008),
-    ("CLOCKS", "CLK_REF_CTRL", 0x40010030), ("CLOCKS", "CLK_REF_SELECTED", 0x40010038),
-    ("CLOCKS", "CLK_SYS_CTRL", 0x4001003C), ("CLOCKS", "CLK_SYS_SELECTED", 0x40010044),
-    ("CLOCKS", "CLK_PERI_CTRL", 0x40010048), ("CLOCKS", "CLK_REF_DIV", 0x40010034),
-    ("PPB", "VTOR", 0xE000ED08), ("PPB", "AIRCR", 0xE000ED0C),
-    ("PPB", "NVIC_ISER0", 0xE000E100), ("PPB", "NVIC_ICER0", 0xE000E180),
-    ("XOSC", "CTRL", 0x40048000), ("XOSC", "STATUS", 0x40048004), ("XOSC", "STARTUP", 0x4004800C),
-    ("PLL_SYS", "CS", 0x40050000), ("PLL_SYS", "PWR", 0x40050004), ("PLL_SYS", "FBDIV_INT", 0x40050008),
-    ("PLL_SYS", "PRIM", 0x4005000C),
-    ("IO_BANK0", "GPIO0_CTRL", 0x40028004), ("IO_BANK0", "GPIO1_CTRL", 0x4002800C),
-    ("PADS_BANK0", "GPIO0", 0x40038004), ("PADS_BANK0", "GPIO1", 0x40038008),
-    ("UART0", "UARTDR", 0x40070000), ("UART0", "UARTFR", 0x40070018), ("UART0", "UARTIBRD", 0x40070024),
-    ("UART0", "UARTFBRD", 0x40070028), ("UART0", "UARTLCR_H", 0x4007002C), ("UART0", "UARTCR", 0x40070030),
-    ("UART0", "UARTIMSC", 0x40070038), ("UART0", "UARTICR", 0x40070044),
-    ("WATCHDOG", "CTRL", 0x400D8000), ("WATCHDOG", "REASON", 0x400D8008),
-    ("WATCHDOG", "SCRATCH0", 0x400D800C), ("WATCHDOG", "SCRATCH1", 0x400D8010),
-    ("PPB", "SYST_CSR", 0xE000E010), ("PPB", "SYST_RVR", 0xE000E014), ("PPB", "SYST_CVR", 0xE000E018),
+SRC = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "board", "pico2.c")
+DEFS = dict(re.findall(r"^#define\s+(\w+)\s+(\(\w+ \+ 0x[0-9A-F]+\)|0x[0-9A-F]+u)", open(SRC).read(), re.M))
+def defined(name):   # a register's address as board/pico2.c defines it
+    return sum(defined(x) if x in DEFS else num(x.rstrip("u")) for x in DEFS[name].strip("()").replace(" ", "").split("+"))
+ADDR = [  # (peripheral, register, its name in board/pico2.c, or the address used elsewhere)
+    ("RESETS", "RESET", "RESETS_RESET"), ("RESETS", "RESET_DONE", "RESETS_RESET_DONE"),
+    ("CLOCKS", "CLK_REF_CTRL", "CLK_REF_CTRL"), ("CLOCKS", "CLK_REF_SELECTED", "CLK_REF_SELECTED"),
+    ("CLOCKS", "CLK_SYS_CTRL", "CLK_SYS_CTRL"), ("CLOCKS", "CLK_SYS_SELECTED", "CLK_SYS_SELECTED"),
+    ("CLOCKS", "CLK_PERI_CTRL", "CLK_PERI_CTRL"), ("CLOCKS", "CLK_REF_DIV", "CLK_REF_DIV"),
+    ("PPB", "VTOR", "VTOR"), ("PPB", "AIRCR", "AIRCR"),
+    ("PPB", "NVIC_ISER0", "NVIC_ISER0"), ("PPB", "NVIC_ICER0", 0xE000E180),
+    ("XOSC", "CTRL", "XOSC_CTRL"), ("XOSC", "STATUS", "XOSC_STATUS"), ("XOSC", "STARTUP", "XOSC_STARTUP"),
+    ("PLL_SYS", "CS", "PLL_SYS_CS"), ("PLL_SYS", "PWR", "PLL_SYS_PWR"), ("PLL_SYS", "FBDIV_INT", "PLL_SYS_FBDIV_INT"),
+    ("PLL_SYS", "PRIM", "PLL_SYS_PRIM"),
+    ("IO_BANK0", "GPIO0_CTRL", "GPIO0_CTRL"), ("IO_BANK0", "GPIO1_CTRL", "GPIO1_CTRL"),
+    ("PADS_BANK0", "GPIO0", "PADS_GPIO0"), ("PADS_BANK0", "GPIO1", "PADS_GPIO1"),
+    ("UART0", "UARTDR", "UARTDR"), ("UART0", "UARTFR", "UARTFR"), ("UART0", "UARTIBRD", "UARTIBRD"),
+    ("UART0", "UARTFBRD", "UARTFBRD"), ("UART0", "UARTLCR_H", "UARTLCR_H"), ("UART0", "UARTCR", "UARTCR"),
+    ("UART0", "UARTIMSC", "UARTIMSC"), ("UART0", "UARTICR", "UARTICR"),
+    ("WATCHDOG", "CTRL", "WDOG_CTRL"), ("WATCHDOG", "REASON", "WDOG_REASON"),
+    ("WATCHDOG", "SCRATCH0", "WDOG_SCRATCH0"), ("WATCHDOG", "SCRATCH1", "WDOG_SCRATCH1"),
+    ("PPB", "SYST_CSR", "SYST_CSR"), ("PPB", "SYST_RVR", "SYST_RVR"), ("PPB", "SYST_CVR", "SYST_CVR"),
 ]
 BITS = [  # (peripheral, register, field, bit position used)
     ("RESETS", "RESET", "IO_BANK0", 6), ("RESETS", "RESET", "PADS_BANK0", 9),
@@ -71,9 +75,10 @@ ENUMS = [  # (peripheral, register, field, enumerated value name, value used)
     ("IO_BANK0", "GPIO0_CTRL", "FUNCSEL", "uart0_tx", 2), ("IO_BANK0", "GPIO1_CTRL", "FUNCSEL", "uart0_rx", 2),
 ]
 
-for pn, rn, used in ADDR:
+for pn, rn, name in ADDR:
+    used = defined(name) if isinstance(name, str) else name
     b, r = reg(pn, rn); a = b + num(r.findtext("addressOffset"))
-    say(a == used, f"{pn}.{rn:17} used 0x{used:08X}  svd 0x{a:08X}")
+    say(a == used, f"{pn}.{rn:17} {name if isinstance(name, str) else 'used':17} 0x{used:08X}  svd 0x{a:08X}")
 for pn, rn, fn, used in BITS:
     _, lsb = field(reg(pn, rn)[1], fn)
     say(lsb == used, f"{pn}.{rn}.{fn:12} bit used {used}  svd {lsb}")
@@ -106,7 +111,7 @@ itype = ev("PICOBIN_IMAGE_TYPE_IMAGE_TYPE_EXE << PICOBIN_IMAGE_TYPE_IMAGE_TYPE_L
 block = [ev("PICOBIN_BLOCK_MARKER_START", pb),
          ev("PICOBIN_BLOCK_ITEM_1BS_IMAGE_TYPE", pb) | 1 << 8 | itype << 16,
          ev("PICOBIN_BLOCK_ITEM_2BS_LAST", pb) | 1 << 8, 0, ev("PICOBIN_BLOCK_MARKER_END", pb)]
-src = open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "board", "pico2.c")).read()
+src = open(SRC).read()
 used = [num(x) for x in re.search(r"boot_block\[5\] =\s*\{([^}]*)\}", src).group(1).split(",")]
 say(used == block, "IMAGE_DEF used " + " ".join(f"{x:08X}" for x in used) + "  sdk " + " ".join(f"{x:08X}" for x in block))
 
@@ -140,8 +145,8 @@ for sdk_name, ours in [("UF2_MAGIC_START0", "MAGIC0"), ("UF2_MAGIC_START1", "MAG
 xo = open(os.path.join(SDK, "src/rp2_common/hardware_xosc/xosc.c")).read() if os.path.exists(os.path.join(SDK, "src/rp2_common/hardware_xosc/xosc.c")) else ""
 mult = re.search(r"#define PICO_XOSC_STARTUP_DELAY_MULTIPLIER\s+(\d+)", open(os.path.join(SDK, "src/rp2_common/hardware_xosc/include/hardware/xosc.h")).read())
 sdk_startup = ((12000 + 128) // 256) * int(mult.group(1))
-for pat, why in [(r"R\(XOSC \+ 0x0C\) = %d;" % sdk_startup, f"XOSC STARTUP = {sdk_startup} (SDK formula, multiplier {mult.group(1)})"),
-                 (r"R\(CLOCKS \+ 0x34\) = 1u << 16;", "CLK_REF_DIV written to 1 (SDK clock_configure_undivided)")]:
+for pat, why in [(r"R\(XOSC_STARTUP\) = %d;" % sdk_startup, f"XOSC STARTUP = {sdk_startup} (SDK formula, multiplier {mult.group(1)})"),
+                 (r"R\(CLK_REF_DIV\) = 1u << 16;", "CLK_REF_DIV written to 1 (SDK clock_configure_undivided)")]:
     say(re.search(pat, src) is not None, "pico2.c writes " + why)
 print("svdcheck_pico2:", "PASS" if not bad else f"FAIL ({bad})")
 sys.exit(1 if bad else 0)

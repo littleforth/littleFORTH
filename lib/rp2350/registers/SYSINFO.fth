@@ -9,5 +9,5 @@
 $40000000 CONSTANT SYSINFO
 $40000000 CONSTANT SYSINFO.CHIP_ID                 \ JEDEC JEP-106 compliant chip identifier.
 $40000004 CONSTANT SYSINFO.PACKAGE_SEL             \
-$40000008 CONSTANT SYSINFO.PLATFORM                \ Platform register. Allows software to know what environment
+$40000008 CONSTANT SYSINFO.PLATFORM                \ Platform register. Allows software to know what...
 $40000014 CONSTANT SYSINFO.GITREF_RP2350           \ Git hash of the chip source. Used to identify chip version.

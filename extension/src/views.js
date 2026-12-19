@@ -1,11 +1,24 @@
 // views.js - the Forth panel: Board, Stacks, Words. They only show what the Forth
 // service knows and call commands; none of them talks to the board itself.
 'use strict';
+const C = require('./colours');
 const crypto = require('crypto');
 
 const BUILTINS = require('../data/builtins.json');
-const { otherChip } = require('./model');
+const BOARDS = require('../boards');
+const ASM = require('./asmdoc');
+const WG = require('./wordgroups');
 const kb = n => (n < 1024 ? `${n} B` : `${(n / 1024).toFixed(1)} KB`);
+// media/palette.css, for pages that carry their styles inline (Scope, Profile)
+let paletteCss = null;
+function palette() {
+  if (paletteCss === null) {
+    try { paletteCss = require('fs').readFileSync(require('path').join(__dirname, '..', 'media', 'palette.css'), 'utf8'); }
+    catch { paletteCss = ''; }
+  }
+  return paletteCss;
+}
+
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---- Board ----
@@ -17,10 +30,12 @@ class BoardTree {
     forth.on('state', () => this.ev.fire());
     forth.on('changed', () => this.ev.fire());
   }
-  item(label, icon, command, desc, tip) {
+  item(label, icon, command, desc, tip, args) {
     const t = new this.vscode.TreeItem(label, 0);
-    t.iconPath = new this.vscode.ThemeIcon(icon);
-    if (command) t.command = { command, title: label };
+    // the icon's colour: the group the row belongs to (the mockups' Board view (now Target) icons, A)
+    const col = GROUP_COLOUR[command] || GROUP_COLOUR[icon];
+    t.iconPath = new this.vscode.ThemeIcon(icon, col && this.vscode.ThemeColor ? new this.vscode.ThemeColor(col) : undefined);
+    if (command) t.command = { command, title: label, ...(args ? { arguments: args } : {}) };
     if (desc) t.description = desc;
     if (tip) t.tooltip = tip;
     return t;
@@ -30,19 +45,16 @@ class BoardTree {
     if (e) return [];
     const f = this.forth, i = (...a) => this.item(...a);
     const state = {
-      off: i('Not connected', 'debug-disconnect', 'forth.connect', 'click to connect'),
+      off: i('Not connected', 'debug-disconnect', 'forth.connect', 'Click to connect'),
       connecting: i('Connecting…', 'sync~spin'),
       lost: i('Connection lost', 'warning', 'forth.connect', 'reconnecting…'),
-    }[f.state] || i(f.board || 'Board', 'circle-filled', 'forth.disconnect', f.port, 'Connected. Click to disconnect.');
+    }[f.state] || i(f.board || 'Target', 'circle-filled', 'forth.disconnect', f.port + (f.dict ? ` · ${kb(f.dict.size - f.dict.used)} free` : ''), 'Connected. Click to disconnect.');
     const rows = [state];
-    rows.push(i('Overview', 'layout', 'forth.overview', 'words, memory, pins', 'Words, memory map, word inspection, GPIO'));
+    rows.push(i('Overview', 'layout', 'forth.overview', '', 'Words, Map, Memory, Inspect, Pins, Analog, PWM, Buses'));
     if (f.connected) {
-      if (f.dict) rows.push(i('Dictionary', 'database', null, `${kb(f.dict.used)} of ${kb(f.dict.size)}`));
-      if ((require('../boards').get(f.board) || {}).picture) rows.push(i('Pins', 'circuit-board', 'forth.boardPicture', 'GPIO'));
       rows.push(i('Scope', 'graph-line', 'forth.plot', 'plot'));
-      rows.push(i('Debug', 'debug-alt', 'forth.debug', 'SWD', 'Word breakpoints, step per word, stack per line (SWD)'));
-      rows.push(i('Profile', 'flame', 'forth.profile', 'PC sampling', 'PC sampling of a Forth phrase; hot lines marked (SWD)'));
-      rows.push(i('Memory', 'file-binary', 'forth.memory', 'cells, bytes, disasm', 'Memory at any address: dictionary records, cells, bytes, disassembly'));
+      rows.push(i('Debug', 'debug-alt', 'forth.debug', 'SWD', 'Breakpoints in words, stepping by word, and the stack at each line. Needs the Debug Probe.'));
+      rows.push(i('Profile', 'flame', 'forth.profile', 'PC sampling', 'Samples the program counter while a Forth phrase runs, and shades the source lines by their share of the time. Needs the Debug Probe.'));
       rows.push(i('New notebook', 'notebook', 'forth.newNotebook', '.fthnb'));
       rows.push(i('SAVE to flash', 'save', 'forth.save', 'SAVE'));
       rows.push(i('Reset target', 'debug-restart', 'forth.reset'));
@@ -51,6 +63,18 @@ class BoardTree {
     return rows;
   }
 }
+
+// The Target view's icon colours, by group: the theme's chart colours, so light and
+// high-contrast themes give their own shades. Keyed by command, or by icon for the
+// connection rows (connected: green; lost: red; not connected: none).
+const GROUP_COLOUR = {
+  'circle-filled': C.live, warning: C.danger,
+  'forth.overview': C.view, 'forth.boardPicture': C.view, 'forth.memory': C.view,
+  'forth.plot': C.scope,
+  'forth.debug': C.probe, 'forth.profile': C.probe,
+  'forth.newNotebook': C.notebook,
+  'forth.save': C.danger, 'forth.reset': C.danger, 'forth.flash': C.danger,
+};
 
 // ---- Stacks ----
 function nonce() { return crypto.randomBytes(12).toString('base64').replace(/[^A-Za-z0-9]/g, ''); }
@@ -123,64 +147,84 @@ class WordsTree {
     t.command = { command: 'forth.inspect', title: 'Inspect', arguments: [name] };
     return t;
   }
-  // The words in the workspace's files, by folder then file, in the order each
-  // file defines them. Left out: test folders, and other chips' folders
-  // (lib/<chip>) once the board is known. -> {count, folders: Map}
-  fileWords(ix) {
-    const folders = new Map(), names = new Set();
-    const shown = [...ix.files.entries()].filter(([p]) => {
-      const segs = p.split(/[\\/]/).map(s => s.toLowerCase());
-      if (segs.some(s => s === 'test' || s === 'tests')) return false;
-      return !otherChip(p, ix.chip);
-    });
-    for (const [p, defs] of shown.sort(([a], [b]) => a.localeCompare(b))) {
-      const list = Object.values(defs).sort((a, b) => a.line - b.line);
-      if (!list.length) continue;
-      const rel = this.vscode.workspace.asRelativePath(p, true).replace(/\\/g, '/');
-      const cut = rel.lastIndexOf('/');
-      const dir = cut < 0 ? '.' : rel.slice(0, cut);
-      if (!folders.has(dir)) folders.set(dir, []);
-      folders.get(dir).push({ name: rel.slice(cut + 1), defs: list });
-      for (const d of list) names.add(d.name.toUpperCase());
-    }
-    // drop the leading folders every group shares (dev/littleFORTH/), keeping one at least
-    const segs = [...folders.keys()].map(d => d.split('/'));
-    let common = segs.length ? Math.min(...segs.map(s => s.length)) - 1 : 0;
-    for (let i = 0; i < common; i++) if (segs.some(s => s[i] !== segs[0][i])) { common = i; break; }
-    const short = new Map([...folders].map(([d, fs]) => [d.split('/').slice(common).join('/'), fs]));
-    return { count: names.size, folders: short };
-  }
   getTreeItem(e) { return e; }
+  // a group row with an icon in a palette colour (media/palette.css)
+  icon(t, name, colour) {
+    t.iconPath = new this.vscode.ThemeIcon(name, this.vscode.ThemeColor ? new this.vscode.ThemeColor(colour) : undefined);
+    return t;
+  }
+
   getChildren(e) {
     const ix = this.index();
     if (!e) {
-      const g = [];
-      if (this.forth.connected) g.push(this.group(`Target dictionary (${this.forth.words.length})`, 'board', null, true));
-      if (this.forth.blockWords.length) g.push(this.group(`Library block (${this.forth.blockWords.length})`, 'block'));
-      const files = this.fileWords(ix);
-      if (files.count) g.push(this.group(`Workspace (${files.count})`, 'files', files));
-      g.push(this.group('Built in', 'builtins'));
-      if (Object.keys(ix.periphs).length) g.push(this.group('Registers', 'periphs'));
-      return g;
+      // the groups, as in the Overview's Words tab: src/wordgroups.js
+      return WG.top(ix, this.forth).map(gr => {
+        const t = this.icon(this.group(`${gr.label} (${gr.count})`, gr.key, gr.data || null, gr.key === 'board'), 'symbol-namespace', C[gr.meaning]);
+        if (gr.addr) t.description = `block ${gr.addr}`;
+        return t;
+      });
     }
     const stackOf = n => { const d = ix.word(n); return d ? d.stack : ''; };
     switch (e.kind) {
       case 'board': return this.forth.words.map(n => this.word(n, stackOf(n)));
-      case 'block': return this.forth.blockWords.map(n => this.word(n, stackOf(n)));
-      case 'files': return [...e.data.folders].map(([dir, fs]) => this.group(`${dir} (${fs.reduce((n, f) => n + f.defs.length, 0)})`, 'folder', fs));
-      case 'folder': return e.data.map(f => this.group(`${f.name} (${f.defs.length})`, 'file', f.defs));
-      case 'file': return e.data.map(d => this.word(d.name, d.stack, d.note));
-      case 'builtins': {
-        const groups = {};
-        for (const [k, v] of Object.entries(BUILTINS)) (groups[v[2]] = groups[v[2]] || []).push(k);
-        return Object.entries(groups).map(([g, ws]) => this.group(g, 'bgroup', ws));
+      case 'drivers': return e.data.map(f => {
+        const t = this.group(f.file, 'dfile', f);
+        t.description = `${f.words.length} words` + (f.where === 'lib' ? ' · sent from lib/' : '');
+        t.iconPath = new this.vscode.ThemeIcon('file-code', this.vscode.ThemeColor ? new this.vscode.ThemeColor(C.block) : undefined);
+        return t;
+      });
+      // the assembler in three parts (src/asmdoc.js): the instruction set, by
+      // instruction; its operations; its internals, shown and labelled
+      case 'asm': {
+        const words = new Map(e.data.flatMap(f => f.words.map(([n, st, note]) => [n, { st, note }])));
+        const has = w => words.has(w);
+        const ins = Object.values(ASM.I).filter(v => v.words.some(has));
+        const ops = Object.keys(ASM.O).filter(has), int = Object.keys(ASM.N).filter(has);
+        const part = (label, desc, kind, data, icon, colour, n) => {
+          const t = this.group(`${label} (${n})`, kind, data);
+          t.description = desc;
+          t.iconPath = new this.vscode.ThemeIcon(icon, this.vscode.ThemeColor ? new this.vscode.ThemeColor(colour) : undefined);
+          return t;
+        };
+        return [part('Instruction set', 'Thumb-2', 'isa', { ins, words }, 'symbol-operator', C.block, ins.reduce((n, v) => n + v.words.filter(has).length, 0)),
+          part('Assembler operations', 'structure, registers, conditions', 'aops', { ops, words }, 'symbol-keyword', C.block, ops.length),
+          part('Internals', 'encoders and state', 'aint', { int, words }, 'gear', C.block, int.length)];
       }
+      case 'isa': return ASM.GROUPS.filter(g => e.data.ins.some(v => v.group === g)).map(g => this.group(g, 'isagroup', { ...e.data, g }));
+      case 'isagroup': return e.data.ins.filter(v => v.group === e.data.g).map(v => {
+        const t = this.word(v.words[0], v.words.join(' '), v.text);
+        t.label = v.mn;
+        t.iconPath = new this.vscode.ThemeIcon('symbol-operator', this.vscode.ThemeColor ? new this.vscode.ThemeColor(C.block) : undefined);
+        return t;
+      });
+      case 'aops': return ASM.OGROUPS.filter(g => e.data.ops.some(w => ASM.O[w].group === g)).map(g => {
+        const t = this.group(g, 'aopgroup', e.data.ops.filter(w => ASM.O[w].group === g));
+        t.description = t.data.slice(0, 5).join(' ') + (t.data.length > 5 ? ' …' : '');
+        return t;
+      });
+      case 'aopgroup': return e.data.map(w => this.word(w, '', ASM.O[w].text));
+      case 'aint': return e.data.int.map(w => this.word(w, ASM.N[w], ASM.N[w]));
+      case 'dfile': return e.data.words.map(([n, st, note]) => this.word(n, st, note));
+      // the system block by purpose: its words, the flash and boot ROM words, the kernel's
+      // addresses (kernel.fth), and the internals, shown and labelled
+      case 'system': return WG.systemParts(e.data).map(p => {
+        const t = this.icon(this.group(`${p.label} (${p.words.length})`, 'sgroup', p.words, p.label === 'Words'), p.icon, C.block);
+        t.description = p.desc;
+        return t;
+      });
+      case 'sgroup': return e.data.map(w => this.word(w.name, w.stack, w.note));
+      case 'builtins': return WG.builtinParts(this.forth.board).map(p => this.icon(this.group(p.label, 'bgroup', p.words.map(w => w.name)), 'symbol-method', C.kernel));
       case 'bgroup': return e.data.map(n => this.word(n, BUILTINS[n][0], BUILTINS[n][1]));
-      case 'periphs': return Object.values(ix.periphs).sort((a, b) => a.name.localeCompare(b.name)).map(p => this.group(p.name, 'periph', p));
+      case 'periphs': return Object.values(ix.periphs).sort((a, b) => a.name.localeCompare(b.name)).map(p => {
+        const t = this.group(p.name, 'periph', p);
+        t.description = `${p.regs.size} registers`;
+        t.iconPath = new this.vscode.ThemeIcon('symbol-structure', this.vscode.ThemeColor ? new this.vscode.ThemeColor(C.block) : undefined);
+        return t;
+      });
       case 'periph': return [...e.data.regs.values()].map(r => this.word(`${e.data.name}.${r.name}`, '$' + (r.addr >>> 0).toString(16).toUpperCase(), r.desc));
       default: return [];
     }
   }
 }
 
-module.exports = { BoardTree, StacksView, WordsTree, esc, nonce, kb };
+module.exports = { BoardTree, StacksView, WordsTree, esc, nonce, kb, palette };

@@ -11,7 +11,7 @@ $400A0000 CONSTANT ADC.CS                          \ ADC Control and Status
 $400A0004 CONSTANT ADC.RESULT                      \ Result of most recent ADC conversion
 $400A0008 CONSTANT ADC.FCS                         \ FIFO control and status
 $400A000C CONSTANT ADC.FIFO                        \ Conversion result FIFO
-$400A0010 CONSTANT ADC.DIV                         \ Clock divider. If non-zero, CS_START_MANY will start convers
+$400A0010 CONSTANT ADC.DIV                         \ Clock divider. If non-zero, CS_START_MANY will start...
 $400A0014 CONSTANT ADC.INTR                        \ Raw Interrupts
 $400A0018 CONSTANT ADC.INTE                        \ Interrupt Enable
 $400A001C CONSTANT ADC.INTF                        \ Interrupt Force

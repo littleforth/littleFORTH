@@ -1,9 +1,6 @@
 # Architecture
 
-This document describes the system architecture of littleFORTH on the RP2350
-(Raspberry Pi Pico 2): the memory map, the layout of the dictionary, how calls
-are compiled, SAVE and boot, how a token is looked up, and the register table.
-For the kernel implementation see [kernel.md](kernel.md).
+The kernel's implementation is described in [kernel.md](kernel.md).
 
 Addresses are given in hexadecimal, with an underscore between the upper and
 lower halfwords (0x1000_0000). Sizes are in bytes; 1 KB is 1,024 bytes. In the
@@ -66,9 +63,10 @@ Flash:
 | 0x1000_C000 | 0x1000_CFFF | 4,096 B (4 KB) | SAVE header: the format 2 header page, 4 KB sector |
 | 0x1000_D000 | 0x1001_8FFF | 49,152 B (48 KB) | SAVE data: the dictionary image |
 | 0x1001_9000 | 0x1001_EFFF | 24,576 B (24 KB) | drivers block: lib/rp2350/drivers, compiled, in the UF2 |
-| 0x1001_F000 | 0x103F_FFFF | 4,067,328 B (3.9 MB) | free |
+| 0x1001_F000 | 0x1001_FFFF | 4,096 B (4 KB) | system block: SAVE, EMPTY, TURNKEY, compiled, in the UF2 |
+| 0x1002_0000 | 0x103F_FFFF | 4,063,232 B (3.9 MB) | free |
 
-Used (save area counted in full): 121,184 B (118.3 KB) of 4,194,304 B (4 MB); free: 4,073,120 B (3.9 MB).
+Used (save area counted in full): 125,280 B (122.3 KB) of 4,194,304 B (4 MB); free: 4,069,024 B (3.9 MB).
 <!-- /archmap -->
 
 SRAM (the build uses 0x2000_0000 to 0x2007_FFFF; SRAM8/9, 0x2008_0000 to
@@ -100,17 +98,20 @@ Used by littleFORTH: 65,536 B (64 KB) of 524,288 B (512 KB).
 
 </details>
 
-Each part of the layout starts on a 4 KB boundary. In flash, the boot part
-(4 KB) holds the boot loader and the kernel part (8 KB) the kernel image; the
+Each part of the layout starts on a 4 KB boundary. A library block is a set
+of Forth files compiled into the firmware when it is built
+([kernel.md](kernel.md), "Library blocks"). In flash, the boot part (4 KB)
+holds the boot loader and the kernel part (8 KB) the kernel image; the
 register table (16 KB) follows at 0x1000_3000, the assembler block (20 KB)
-at 0x1000_7000, the SAVE area at 0x1000_C000, and the drivers block (24 KB)
-at 0x1001_9000. A library block is a set of Forth files compiled into the
-firmware when it is built ([kernel.md](kernel.md), "Library blocks"). In
-RAM, the first 4 KB hold the vector table and the kernel's variables, the
+at 0x1000_7000, the SAVE area at 0x1000_C000, the drivers block (24 KB) at
+0x1001_9000, and the system block (4 KB) at 0x1001_F000, which holds `SAVE`,
+`EMPTY`, `TURNKEY`, `MARKER`, `.S`, `UNUSED`, `REBOOT-SAFE` and
+`REBOOT-BOOTSEL`. In RAM, the first 4 KB hold the vector table and the kernel's variables, the
 next 8 KB the kernel, then 48 KB of dictionary and a 4 KB machine stack,
-which is also the return stack. The variables of the two blocks take the
-first 304 bytes of the dictionary's part (36 bytes for the assembler and
-268 for the drivers), so 48,848 bytes remain for definitions. `MSPLIM` is set to
+which is also the return stack. The variables of the three blocks take the
+first 376 bytes of the dictionary's part (36 bytes for the assembler, 268
+for the drivers and 72 for the system block), so 48,776 bytes remain for
+definitions. `MSPLIM` is set to
 the bottom of the machine stack, so an overflow is caught as `?-5`.
 
 At reset, the boot loader in flash copies the kernel image into SRAM, restores
@@ -120,17 +121,17 @@ plain `BL`. A call from the dictionary to a word of a block goes through
 `call_blk`, because flash is out of the reach of `BL` from SRAM; it costs a
 few cycles more.
 
-The code of the two blocks runs from flash. The RP2350 reads flash through
+The code of the blocks runs from flash. The RP2350 reads flash through
 a 16 KB cache (the XIP cache), which is hardware of its own: it is not part
-of the 520 KB of SRAM and has no place in the map above. The blocks hold
-about 32 KB of code, more than the cache holds at once, so the first call of
+of the 520 KB of SRAM and has no place in the map above. The three blocks
+hold about 40 KB of code and names (18,068, 19,888 and 3,144 bytes), more than the cache holds at once, so the first call of
 a block word, or a call after other code has displaced it, waits for the
 flash; later calls run at nearly the speed of SRAM. The kernel and the
 dictionary do not use the cache.
 
 The build writes these addresses as Forth constants (`DICT0`, `SAVE-HDR`,
-`SAVE-DATA`, `'HERE` and others) to `lib/rp2350/drivers/kernel.fth`, which the
-drivers and `lib/rp2350/drivers/save.fth` load. `make check` verifies that the
+`SAVE-DATA`, `'HERE` and others) to `lib/rp2350/system/kernel.fth`, which the
+system block holds, for `SAVE` and `EMPTY`. `make check` verifies that the
 file matches the build.
 
 ## 3. Why the dictionary is in RAM
@@ -191,8 +192,12 @@ Points to note:
 3. Two CRC-32 values, one of the header and one of the data, detect a damaged
    image, which is also rejected. The loader prints the reason for a rejection
    before the banner.
-4. The flash programming is done in Forth, by `lib/rp2350/drivers/save.fth`
-   and `lib/rp2350/drivers/flash.fth`, not by the kernel.
+4. The flash programming is done in Forth, by `lib/rp2350/system/save.fth`
+   and `lib/rp2350/system/flash.fth`, not by the kernel. Both files are
+   compiled into the system block at 0x1001_F000, so `SAVE`, `EMPTY` and
+   `TURNKEY` are present from the first boot. Only the word that runs while
+   flash cannot be read, `FLASH-OP`, executes from RAM: its code is part of
+   the block's RAM image, which the kernel copies into RAM at boot.
 5. A saved image occupies RAM at its full size, since it is restored into the
    dictionary.
 
@@ -206,8 +211,8 @@ the first that succeeds:
 2. the register table (`reg`);
 3. conversion as a number in the current BASE.
 
-If all three fail, the token is undefined and error -13 is raised (`?-13` on
-the console). A definition in the dictionary therefore takes precedence over a
+If all three fail, the token is undefined and error -13 is raised (`?-13` as
+the kernel prints it). A definition in the dictionary therefore takes precedence over a
 block word of the same name, a block word over a builtin, and all three over
 register names.
 

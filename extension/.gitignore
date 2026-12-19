@@ -3,3 +3,7 @@ node_modules/
 firmware/
 wasm/forth.wasm
 lib/
+examples/
+docs/
+datasheet/*
+!datasheet/rp2350-datasheet.pdf

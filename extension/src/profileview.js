@@ -2,12 +2,14 @@
 // board while sampling, shows the report and shades the hot lines.
 'use strict';
 const P = require('./profiler');
+const C = require('./colours');
 const { findOpenocd, openocdArgs, offerInstall } = require('./openocd');
 
 function register(vscode, context, forth, lang, ensure, inspect) {
   const sub = x => context.subscriptions.push(x);
   const levels = [0.08, 0.16, 0.26, 0.38, 0.5].map(a => vscode.window.createTextEditorDecorationType({
-    backgroundColor: `rgba(255, 110, 40, ${a})`, isWholeLine: true,
+    backgroundColor: `rgba(${C.HEAT_RGB}, ${a})`,   // the profiler's heat (src/colours.js)
+    isWholeLine: true,
     after: { color: new vscode.ThemeColor('editorCodeLens.foreground'), margin: '0 0 0 2em' },
   }));
   levels.forEach(sub);
@@ -47,9 +49,9 @@ function register(vscode, context, forth, lang, ensure, inspect) {
   }
 
   sub(vscode.commands.registerCommand('forth.profile', async phrase => {
-    if (typeof phrase !== 'string') phrase = await vscode.window.showInputBox({ prompt: 'Profile: Forth to execute (1 s or more)', placeHolder: '1000 BENCH' });
+    if (typeof phrase !== 'string') phrase = await vscode.window.showInputBox({ prompt: 'Profile: Forth to execute (1 s or more)', placeHolder: '10 BLINK' });
     if (!phrase || !(await ensure())) return;
-    if (vscode.debug.activeDebugSession && vscode.debug.activeDebugSession.type === 'forth') { vscode.window.showWarningMessage('Forth: end the debug session first (the profiler needs the probe)'); return; }
+    if (vscode.debug.activeDebugSession && vscode.debug.activeDebugSession.type === 'forth') { vscode.window.showWarningMessage('End the debug session. The Profiler needs the Debug Probe.'); return; }
     let s;
     try {
       const { ranges, alias } = await forth.job(link => P.wordRanges(link, forth.board));

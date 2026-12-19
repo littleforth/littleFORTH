@@ -155,7 +155,8 @@ def memmap():
         tbl = os.path.join(ROOT, "build", table + ".tbl")
         add(k["REGTABLE"], k["REGTABLE"] + os.path.getsize(tbl), "flash: the register table (names of the chip's registers)")
         for f, at, what in (("rp2350-asm.blk", k["BLOCKS"], "the assembler block (lib/thumb2/asm.fth, compiled)"),
-                            ("rp2350-drivers.blk", 0x10019000, "the drivers block (lib/rp2350/drivers, compiled)")):
+                            ("rp2350-drivers.blk", 0x10019000, "the drivers block (lib/rp2350/drivers, compiled)"),
+                            ("rp2350-system.blk", 0x1001F000, "the system block (SAVE, EMPTY, TURNKEY: lib/rp2350/system.list, compiled)")):
             blk = os.path.join(ROOT, "build", f)
             if elf == "pico2" and k["BLOCKS"] and os.path.exists(blk):   # in pico2.uf2 (board/pico2.mk)
                 add(at, at + os.path.getsize(blk), "flash: " + what)

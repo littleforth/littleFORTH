@@ -10,8 +10,8 @@ const ROOT = path.resolve(__dirname, '..', '..');
 const LIB = path.join(ROOT, 'lib', 'rp2350');
 const have = fs.existsSync(path.join(LIB, 'drivers.list')) || 'needs the dev repo (lib/rp2350/*.list)';
 
-test('pico2 inFirmware is the files of lib/rp2350/asm.list and drivers.list', { skip: have === true ? false : have }, () => {
-  const listed = ['asm.list', 'drivers.list'].flatMap(f => fs.readFileSync(path.join(LIB, f), 'utf8').split(/\r?\n/))
+test('pico2 inFirmware is the files of lib/rp2350/asm.list, drivers.list and system.list', { skip: have === true ? false : have }, () => {
+  const listed = ['asm.list', 'drivers.list', 'system.list'].flatMap(f => fs.readFileSync(path.join(LIB, f), 'utf8').split(/\r?\n/))
     .map(l => l.trim()).filter(l => l && !l.startsWith('#'))
     .map(l => path.relative(path.join(ROOT, 'lib'), path.join(LIB, l)).replace(/\\/g, '/'));
   assert.deepStrictEqual([...pico2.inFirmware].sort(), listed.sort());
@@ -35,6 +35,6 @@ test('an include of a firmware file is left out even with no copy of the librari
   const lines = B.expand(file, [], null, [], ctx);
   assert.deepStrictEqual(ctx.inFirmware, ['gpio.fth', '../../lib/thumb2/asm.fth']);
   assert.deepStrictEqual(lines.map(l => l.text), [': X ( -- ) ;']);
-  fs.writeFileSync(file, '\\ INCLUDE flash.fth\n');                    // not in the firmware, not here: an error
-  assert.throws(() => B.expand(file, [], null, [], { stack: [], seen: new Set(), skipped: [], files: [], firmware: pico2.inFirmware }), /include file not found: flash.fth/);
+  fs.writeFileSync(file, '\\ INCLUDE powman.fth\n');                   // not in the firmware, not here: an error
+  assert.throws(() => B.expand(file, [], null, [], { stack: [], seen: new Set(), skipped: [], files: [], firmware: pico2.inFirmware }), /include file not found: powman.fth/);
 });

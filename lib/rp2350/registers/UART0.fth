@@ -8,7 +8,7 @@
 \ type: UART
 $40070000 CONSTANT UART0
 $40070000 CONSTANT UART0.UARTDR                    \ Data Register, UARTDR
-$40070004 CONSTANT UART0.UARTRSR                   \ Receive Status Register/Error Clear Register, UARTRSR/UARTEC
+$40070004 CONSTANT UART0.UARTRSR                   \ Receive Status Register/Error Clear Register...
 $40070018 CONSTANT UART0.UARTFR                    \ Flag Register, UARTFR
 $40070020 CONSTANT UART0.UARTILPR                  \ IrDA Low-Power Counter Register, UARTILPR
 $40070024 CONSTANT UART0.UARTIBRD                  \ Integer Baud Rate Register, UARTIBRD

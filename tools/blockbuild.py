@@ -24,7 +24,8 @@ import kernel_fth
 ROOT = rf.ROOT
 MODULES = {   # the RP2350's chain: start, size, block RAM's most, the next block, the block before (whose RAM this one's follows)
     "asm": (0x10007000, 20 * 1024, 64, 0x10019000, None),
-    "drivers": (0x10019000, 24 * 1024, 512, 0, "asm"),
+    "drivers": (0x10019000, 24 * 1024, 512, 0x1001F000, "asm"),
+    "system": (0x1001F000, 4 * 1024, 256, 0, "drivers"),
 }
 VENEER = 0xF000F8DF   # ldr.w pc, [pc, #0]
 
@@ -123,8 +124,11 @@ def module(name, out):
     ram = k["DICT0"]
     if prev:   # this block's RAM follows the previous block's: its header's RAM end
         ram = struct.unpack_from("<I", open(os.path.join(ROOT, "build", f"rp2350-{prev}-m33.bin"), "rb").read(), 4)[0]
-    data = build(tag, "qemu33", "an505", "lib/thumb2/block-build.fth", kfth, k,
-                 listed(os.path.join(ROOT, "lib", "rp2350"), name + ".list"),
+    files = listed(os.path.join(ROOT, "lib", "rp2350"), name + ".list")
+    pk = os.path.join(ROOT, "build", "pico2-kernel.fth")   # the system block's kernel.fth: made from this build's
+    open(pk, "w", newline="\n").write(kernel_fth.text("pico2"))   # pico2.elf, whatever lib/ holds
+    files = [pk if os.path.basename(f) == "kernel.fth" else f for f in files]
+    data = build(tag, "qemu33", "an505", "lib/thumb2/block-build.fth", kfth, k, files,
                  f"${base:X} {size} ${ram:X} {bram} ${nxt:X} BLOCK-BEGIN\n", ram + bram, tag)
     h = struct.unpack_from("<8I", data, 0)   # magic, RAM end, table, its length, next, RAM start, RAM image, 0
     open(os.path.join(ROOT, "build", f"{tag}-m33.bin"), "wb").write(data)   # as built: for the M33 test board

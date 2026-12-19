@@ -538,7 +538,7 @@ function assemble(lines, opts = {}) {
         }
         if (it.branch.word !== undefined) {
           const xt = opts.word ? opts.word(it.branch.word) : undefined;
-          if (xt === null) fail(`${it.branch.word} is not a label here or a word on the board`);
+          if (xt === null) fail(`${it.branch.word} is not a label here or a word in the dictionary`);
           dest = xt === undefined ? at + 4 : xt & ~1;
         } else dest = base + target(it, i, off);
         const d = dest - (at + 4);

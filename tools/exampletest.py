@@ -12,7 +12,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools"))
 from forthsource import expand
 
 CALLS = {
-    "01-blink": ["1 BLINK", "LED-ON", "LED-OFF", "1 WAIT", "LED-BIT DROP"],
+    "01-blink": ["1 BLINK", "0 BLINK", "LED-ON", "LED-OFF"],
     "02-gpio": ["LED-SETUP", "BIG-LED-SETUP", "BTN-SETUP", "BTN-PRESSED? .", "BTN2-SETUP", "BTN2-PRESSED? .",
                 "OD-SETUP", "OD-PULL-LOW", "OD-RELEASE", "1 FLASHES", "0 FLASHES", "1 MIRROR"],
     "03-button-irq": ["START", "ON-PRESS", "PRESSES @ .", "STOP"],
@@ -25,6 +25,7 @@ CALLS = {
     "10-spi": ["SPI-SETUP", "$A5 .HEX", "LOOPBACK", "EXCHANGE"],
     "11-i2c": ["I2C-SETUP", "BUS-SCAN", "CHIP-ID"],
     "12-save-turnkey": ["HELLO"],
+    "15-registers": ["1 BLINK", "0 BLINK", "LED-ON", "LED-OFF", "1 WAIT", "LED-BIT DROP"],
 }
 SKIP = {"13-code-forth-asm", "14-code-arm-asm"}
 

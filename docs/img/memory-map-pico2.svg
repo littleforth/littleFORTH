@@ -1,59 +1,64 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1367" viewBox="0 0 880 1367">
+<svg xmlns="http://www.w3.org/2000/svg" width="880" height="1469" viewBox="0 0 880 1469">
 <style>text{font-family:-apple-system,"Segoe UI",Helvetica,Arial,sans-serif;fill:#1f2328}.h{font-size:16px;font-weight:600;text-anchor:middle}.b{font-size:13px;font-weight:600}.f{font-size:13px;fill:#6e7781}.s{font-size:12px;fill:#57606a}.d{font-size:11.5px;fill:#57606a}.a{font-family:ui-monospace,Consolas,monospace;font-size:11px;fill:#57606a}</style>
-<rect width="880" height="1367" rx="8" fill="#f6f8fa"/>
+<rect width="880" height="1469" rx="8" fill="#f6f8fa"/>
 <text x="250.0" y="30" class="h">Flash  4 MB</text>
 <rect x="100" y="56" width="300" height="202" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
 <text x="110" y="154.0" class="f">free</text>
-<text x="390" y="154.0" class="s" text-anchor="end">4,067,328 B (3.9 MB)</text>
-<text x="92" y="255" class="a" text-anchor="end">0x1001_F000</text>
-<rect x="100" y="258" width="300" height="128" fill="#dbe6fb" stroke="#4a72c4"/>
-<text x="110" y="319.0" class="b">drivers block</text>
-<text x="390" y="319.0" class="s" text-anchor="end">24,576 B (24 KB)</text>
-<text x="110" y="335.0" class="d">lib/rp2350/drivers, compiled, in the UF2</text>
-<text x="92" y="383" class="a" text-anchor="end">0x1001_9000</text>
-<rect x="100" y="386" width="300" height="138" fill="#fde6d2" stroke="#d27a2c"/>
-<text x="110" y="452.0" class="b">SAVE data</text>
-<text x="390" y="452.0" class="s" text-anchor="end">49,152 B (48 KB)</text>
-<text x="110" y="468.0" class="d">the dictionary image</text>
-<text x="92" y="521" class="a" text-anchor="end">0x1000_D000</text>
-<rect x="100" y="524" width="300" height="102" fill="#fde6d2" stroke="#d27a2c"/>
-<text x="110" y="572.0" class="b">SAVE header</text>
-<text x="390" y="572.0" class="s" text-anchor="end">4,096 B (4 KB)</text>
-<text x="110" y="588.0" class="d">the format 2 header page, 4 KB sector</text>
-<text x="92" y="623" class="a" text-anchor="end">0x1000_C000</text>
-<rect x="100" y="626" width="300" height="125" fill="#dbe6fb" stroke="#4a72c4"/>
-<text x="110" y="685.5" class="b">assembler block</text>
-<text x="390" y="685.5" class="s" text-anchor="end">20,480 B (20 KB)</text>
-<text x="110" y="701.5" class="d">lib/thumb2/asm.fth, compiled, in the UF2</text>
-<text x="92" y="748" class="a" text-anchor="end">0x1000_7000</text>
-<rect x="100" y="751" width="300" height="93" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
-<text x="110" y="794.5" class="f">free</text>
-<text x="390" y="794.5" class="s" text-anchor="end">2,232 B (2.2 KB)</text>
-<text x="92" y="841" class="a" text-anchor="end">0x1000_6748</text>
-<rect x="100" y="844" width="300" height="120" fill="#ebe2fa" stroke="#7d5bc4"/>
-<text x="110" y="901.0" class="b">register table (RTB4)</text>
-<text x="390" y="901.0" class="s" text-anchor="end">14,152 B (13.8 KB)</text>
-<text x="92" y="961" class="a" text-anchor="end">0x1000_3000</text>
-<rect x="100" y="964" width="300" height="64" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
-<text x="110" y="993.0" class="f">free</text>
-<text x="390" y="993.0" class="s" text-anchor="end">300 B</text>
-<text x="92" y="1025" class="a" text-anchor="end">0x1000_2ED4</text>
-<rect x="100" y="1028" width="300" height="111" fill="#dbe6fb" stroke="#4a72c4"/>
-<text x="110" y="1080.5" class="b">kernel image</text>
-<text x="390" y="1080.5" class="s" text-anchor="end">7,892 B (7.7 KB)</text>
-<text x="110" y="1096.5" class="d">copied to SRAM at boot</text>
-<text x="92" y="1136" class="a" text-anchor="end">0x1000_1000</text>
-<rect x="100" y="1139" width="300" height="99" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
-<text x="110" y="1185.5" class="f">free</text>
-<text x="390" y="1185.5" class="s" text-anchor="end">3,260 B (3.2 KB)</text>
-<text x="92" y="1235" class="a" text-anchor="end">0x1000_0344</text>
-<rect x="100" y="1238" width="300" height="79" fill="#dbe6fb" stroke="#4a72c4"/>
-<text x="110" y="1274.5" class="b">boot</text>
-<text x="390" y="1274.5" class="s" text-anchor="end">836 B</text>
-<text x="110" y="1290.5" class="d">vectors, IMAGE_DEF, boot loader</text>
-<text x="92" y="1314" class="a" text-anchor="end">0x1000_0000</text>
+<text x="390" y="154.0" class="s" text-anchor="end">4,063,232 B (3.9 MB)</text>
+<text x="92" y="255" class="a" text-anchor="end">0x1002_0000</text>
+<rect x="100" y="258" width="300" height="102" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="110" y="306.0" class="b">system block</text>
+<text x="390" y="306.0" class="s" text-anchor="end">4,096 B (4 KB)</text>
+<text x="110" y="322.0" class="d">SAVE, EMPTY, TURNKEY, compiled, in the UF2</text>
+<text x="92" y="357" class="a" text-anchor="end">0x1001_F000</text>
+<rect x="100" y="360" width="300" height="128" fill="#dbe6fb" stroke="#4a72c4"/>
+<text x="110" y="421.0" class="b">drivers block</text>
+<text x="390" y="421.0" class="s" text-anchor="end">24,576 B (24 KB)</text>
+<text x="110" y="437.0" class="d">lib/rp2350/drivers, compiled, in the UF2</text>
+<text x="92" y="485" class="a" text-anchor="end">0x1001_9000</text>
+<rect x="100" y="488" width="300" height="138" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="110" y="554.0" class="b">SAVE data</text>
+<text x="390" y="554.0" class="s" text-anchor="end">49,152 B (48 KB)</text>
+<text x="110" y="570.0" class="d">the dictionary image</text>
+<text x="92" y="623" class="a" text-anchor="end">0x1000_D000</text>
+<rect x="100" y="626" width="300" height="102" fill="#fde6d2" stroke="#d27a2c"/>
+<text x="110" y="674.0" class="b">SAVE header</text>
+<text x="390" y="674.0" class="s" text-anchor="end">4,096 B (4 KB)</text>
+<text x="110" y="690.0" class="d">the format 2 header page, 4 KB sector</text>
+<text x="92" y="725" class="a" text-anchor="end">0x1000_C000</text>
+<rect x="100" y="728" width="300" height="125" fill="#dbe6fb" stroke="#4a72c4"/>
+<text x="110" y="787.5" class="b">assembler block</text>
+<text x="390" y="787.5" class="s" text-anchor="end">20,480 B (20 KB)</text>
+<text x="110" y="803.5" class="d">lib/thumb2/asm.fth, compiled, in the UF2</text>
+<text x="92" y="850" class="a" text-anchor="end">0x1000_7000</text>
+<rect x="100" y="853" width="300" height="93" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="110" y="896.5" class="f">free</text>
+<text x="390" y="896.5" class="s" text-anchor="end">2,232 B (2.2 KB)</text>
+<text x="92" y="943" class="a" text-anchor="end">0x1000_6748</text>
+<rect x="100" y="946" width="300" height="120" fill="#ebe2fa" stroke="#7d5bc4"/>
+<text x="110" y="1003.0" class="b">register table (RTB4)</text>
+<text x="390" y="1003.0" class="s" text-anchor="end">14,152 B (13.8 KB)</text>
+<text x="92" y="1063" class="a" text-anchor="end">0x1000_3000</text>
+<rect x="100" y="1066" width="300" height="64" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="110" y="1095.0" class="f">free</text>
+<text x="390" y="1095.0" class="s" text-anchor="end">300 B</text>
+<text x="92" y="1127" class="a" text-anchor="end">0x1000_2ED4</text>
+<rect x="100" y="1130" width="300" height="111" fill="#dbe6fb" stroke="#4a72c4"/>
+<text x="110" y="1182.5" class="b">kernel image</text>
+<text x="390" y="1182.5" class="s" text-anchor="end">7,892 B (7.7 KB)</text>
+<text x="110" y="1198.5" class="d">copied to SRAM at boot</text>
+<text x="92" y="1238" class="a" text-anchor="end">0x1000_1000</text>
+<rect x="100" y="1241" width="300" height="99" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
+<text x="110" y="1287.5" class="f">free</text>
+<text x="390" y="1287.5" class="s" text-anchor="end">3,260 B (3.2 KB)</text>
+<text x="92" y="1337" class="a" text-anchor="end">0x1000_0344</text>
+<rect x="100" y="1340" width="300" height="79" fill="#dbe6fb" stroke="#4a72c4"/>
+<text x="110" y="1376.5" class="b">boot</text>
+<text x="390" y="1376.5" class="s" text-anchor="end">836 B</text>
+<text x="110" y="1392.5" class="d">vectors, IMAGE_DEF, boot loader</text>
+<text x="92" y="1416" class="a" text-anchor="end">0x1000_0000</text>
 <text x="92" y="65" class="a" text-anchor="end">0x1040_0000</text>
-<text x="100" y="1341" class="d">Code in flash (the two blocks) runs through the 16 KB XIP cache, which is separate hardware, not in this map.</text>
+<text x="100" y="1443" class="d">Code in flash (the two blocks) runs through the 16 KB XIP cache, which is separate hardware, not in this map.</text>
 <text x="710.0" y="30" class="h">SRAM  512 KB</text>
 <rect x="560" y="56" width="300" height="170" fill="#ffffff" stroke="#b8bec9" stroke-dasharray="4 3"/>
 <text x="570" y="138.0" class="f">free</text>

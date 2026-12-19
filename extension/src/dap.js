@@ -169,8 +169,8 @@ class ForthDebugAdapter {
     const now = Date.now();
     this.resets = (this.resets || []).filter(t => now - t < 3000).concat(now);
     if (this.resets.length > 3) {
-      this.say('Debug probe lost the target (USB disconnected or target power lost). Session ended; reattach when the probe is back the console and start Debug again.');
-      require('./gdb').trace('target lost: session ended');
+      this.say('The Debug Probe has lost the target: its USB cable or the target\'s power is disconnected. The debug session has ended. Connect them, then start the debugger again.');
+      require('./gdb').trace('target lost: the debug session has ended');
       await this.end();
       this.event('terminated');
       return;
@@ -178,8 +178,8 @@ class ForthDebugAdapter {
     for (const a of [...this.bps.keys()]) { try { await this.d.g.unbreak(a); } catch { /* gone */ } }
     this.bps.clear();
     try { await this.d.g.cont(); } catch (e) { this.say(`target reset; resume failed: ${e.message}`); return; }
-    this.say('Target reset. Words not SAVEd are lost; breakpoints re-arm when the file is sent.');
-    const pending = 'target reset: pending until the file is sent';
+    this.say('The target was reset. Words that were not saved to flash are lost. The breakpoints are set again when the file is sent.');
+    const pending = 'the target was reset: pending until the file is sent';
     for (const [path, req] of this.srcReq) for (const b of req) this.event('breakpoint', { reason: 'changed', breakpoint: { id: this.idFor(`source ${path} ${b.line}`), line: b.line, verified: false, message: pending } });
     for (const b of this.fnReq) this.event('breakpoint', { reason: 'changed', breakpoint: { id: this.idFor(`function ${b.name.trim().toUpperCase()}`), verified: false, message: pending } });
     if (this.env.onStopped) this.env.onStopped(this);
@@ -259,10 +259,10 @@ class ForthDebugAdapter {
     const def = Object.values(defs).find(d => d.line + 1 === line);
     if (def) {
       const r = this.d.userRanges.find(x => x[2].toUpperCase() === def.name.toUpperCase());
-      return r ? { ...at, addr: r[0] } : { ...at, addr: null, message: `${def.name} not in the target dictionary: pending until the file is sent` };
+      return r ? { ...at, addr: r[0] } : { ...at, addr: null, message: `${def.name} is not in the dictionary: pending until the file is sent` };
     }
     const a = this.addrOfLine(path, line);
-    return a !== null ? { ...at, addr: a } : { ...at, addr: null, message: 'no code for this line in the target: pending until the file is sent' };
+    return a !== null ? { ...at, addr: a } : { ...at, addr: null, message: 'the target has no code for this line: pending until the file is sent' };
   }
 
   // After a send: breakpoints waiting for their code are worked out again, and
@@ -287,9 +287,9 @@ class ForthDebugAdapter {
     const r = this.d.userRanges.find(x => x[2].toUpperCase() === un);
     const bi = [...this.d.builtins].find(([, n]) => n.toUpperCase() === un);
     if (r) return { addr: r[0] };
-    if (bi && INLINE.has(bi[1])) return { addr: null, message: `${bi[1]} is inlined: set the breakpoint in its caller` };
+    if (bi && INLINE.has(bi[1])) return { addr: null, message: `${bi[1]} is copied inline and is not called: set the breakpoint in the word that uses it` };
     if (bi) return { addr: bi[0] };
-    return { addr: null, message: `${b.name}: not in the target dictionary: pending until sent` };
+    return { addr: null, message: `${b.name} is not in the dictionary: pending until the file is sent` };
   }
 
   async r_setInstructionBreakpoints(args) {
@@ -490,9 +490,9 @@ class ForthDebugAdapter {
     // A Forth line (not "name" or "address count"): the board runs it, as in the Forth console
     const forthLine = expr.split(/\s+/).length > 2 || (count !== undefined && !/^(\d+|\$[0-9a-f]+)$/i.test(count));
     if (args.context === 'repl' && (!this.halted || forthLine))      // Forth goes to one place: the Forth console
-      throw new Error(this.halted ? 'Forth input goes to the Forth console. Here, while halted: a CPU register (pc, tos), a register name, a word, or an address [count]'
-        : 'target running: Forth input goes to the Forth console; reads here need the target halted');
-    if (!this.halted) throw new Error('running: pause first');
+      throw new Error(this.halted ? 'Type Forth in the Forth console. While the target is halted, type here a CPU register (pc, tos), a peripheral register, a word, or an address [count]'
+        : 'the target is running. Type Forth in the Forth console. To read a value here, pause the target first');
+    if (!this.halted) throw new Error('the target is running: pause it first');
     if (CORE.includes(reg)) { const v = this.regs[reg]; return { result: `${hex8(v)}   ${v | 0}`, variablesReference: 0 }; }
     const c = this.env.index().classify(what, 10);
     let addr = null;
@@ -506,7 +506,7 @@ class ForthDebugAdapter {
       const bi = [...this.d.builtins].find(([, n]) => n.toUpperCase() === what.toUpperCase());
       if (r) return { result: `${r[2]}: code at ${hex8(r[0])}, ${r[1] - r[0]} bytes`, variablesReference: 0 };
       if (bi) return { result: `${bi[1]} (primitive): code at ${hex8(bi[0])}`, variablesReference: 0 };
-      throw new Error(`${what}: not a register, word or number`);
+      throw new Error(`${what} is not a register, a word or a number`);
     }
     if (args.context === 'hover') return { result: hex8(addr), variablesReference: 0 };
     const n = Math.min(Math.max(Number(count) || 1, 1), 64);

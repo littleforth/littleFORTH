@@ -22,4 +22,5 @@ REBOOT
 ENDCELL @ HEX . DECIMAL
 \ a kernel.fth from another build is refused: its 'HERE is elsewhere
 CREATE ELSEWHERE 0 ,  : 'HERE ELSEWHERE ;
-\ INCLUDE ../lib/rp2350/drivers/save.fth
+\ INCLUDE ../lib/rp2350/system/save.fth
+KERNEL?

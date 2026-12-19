@@ -1,6 +1,7 @@
 \ marker.fth - MARKER, which removes the words defined after it. It needs the
-\ kernel's addresses ('HERE 'LATEST 'IRQS #IRQS), so it is loaded after the
-\ board's flash.fth, which loads kernel.fth:
+\ kernel's addresses ('HERE 'LATEST 'IRQS #IRQS), from the board's kernel.fth.
+\ On the Pico 2 the file is compiled into the firmware (the system block), so
+\ MARKER is present from the first boot. On a board whose flash.fth loads kernel.fth, load it after:
 \   \ INCLUDE flash.fth
 \   \ INCLUDE ../../marker.fth   (the path from the drivers folder)
 

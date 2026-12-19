@@ -122,7 +122,7 @@ class Gdb {
   // One request at a time; not while the CPU runs.
   request(data, timeout = 5000) {
     const run = this.queue.then(async () => {
-      if (this.running) throw new GdbError('the CPU is running: halt it first');
+      if (this.running) throw new GdbError('the target is running: pause it first');
       this.send(data);
       const r = await this.packet(timeout);
       if (r.length === 3 && r[0] === 'E') throw new GdbError(`${data.split(',')[0].slice(0, 12)}: error ${r}`);
@@ -168,7 +168,7 @@ class Gdb {
   // ---- registers and memory ----
   async reg(name) {
     const r = await this.request('p' + this.regnum[name].toString(16));
-    if (!/^[0-9a-fA-F]{8}/.test(r)) throw new GdbError(`the CPU's ${name} can't be read now (is the board being reset?)`);
+    if (!/^[0-9a-fA-F]{8}/.test(r)) throw new GdbError(`${name} cannot be read. The target may be in reset`);
     return Buffer.from(r.slice(0, 8), 'hex').readUInt32LE(0);
   }
 

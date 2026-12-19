@@ -52,24 +52,25 @@ class Forth extends EventEmitter {
     const named = !!spec;
     const tries = spec ? [spec] : [...new Set([...(this.preferred ? [this.preferred] : []), ...(await this.candidates())])];
     let last = null;
+    const fails = [];             // why each port failed: told when the host build starts instead
     for (const s of tries) {
       try {
         const link = s === 'wasm' ? await wasmLink() : await L.connect(s, baud);
         await this.attach(link, s, baud);
         return true;
-      } catch (e) { last = e; }
+      } catch (e) { last = e; fails.push(`${s}: ${String(e.message).replace(s + ': ', '')}`); }
     }
     // no board answered: Forth runs here, in VS Code, until one does
     if (!named && this.noBoard) {
       try {
         await this.attach(await wasmLink(), 'wasm', baud);
-        this.emit('note', 'no target on any port: host build running in VS Code; the console switches when a board is connected.');
+        this.emit('note', `no target answered (${fails.length ? fails.join('; ') : 'no serial port of a known board'}). The host build is running in VS Code. The console changes to the target when one answers.`);
         this.watchForBoard(baud);
         return true;
       } catch (e) { last = e; }
     }
     this.set('off');
-    const why = !tries.length ? 'no serial port found' : last ? last.message : 'no answer';
+    const why = !tries.length ? 'no serial port was found' : last ? last.message : 'no answer';
     this.emit('note', `not connected: ${why}`);
     return false;
   }
@@ -93,7 +94,7 @@ class Forth extends EventEmitter {
       if (this.link !== link) return;
       this.link = null;
       this.set('lost');
-      this.emit('note', `connection lost: ${this.port} went away`);
+      this.emit('note', `connection lost: ${this.port} is no longer present`);
       this.reconnectLater(spec, baud);
     };
     if (link.banner) this.emit('output', link.banner + '\n');
@@ -102,15 +103,15 @@ class Forth extends EventEmitter {
     try {
       const s = await link.locked(() => B.snapshot(link));
       this.board = boardFromState(s.state) || (spec.startsWith('run:') || spec === 'wasm' ? 'Host build' : null);
-      if (!this.board) why = `STATE at $${(s.state >>> 0).toString(16).toUpperCase()} is not a build this extension knows`;
-    } catch (e) { this.board = null; why = `couldn't read it: ${e.message}`; }
+      if (!this.board) why = `STATE at $${(s.state >>> 0).toString(16).toUpperCase()} is not a build that this extension supports`;
+    } catch (e) { this.board = null; why = `it cannot be read: ${e.message}`; }
     if (!this.board) {
       const p = this.projectBoard && this.projectBoard();
       this.board = p && BOARDS.chipOf(p) ? p : null;
-      this.emit('note', `board not recognised (${why})${this.board ? `: taken as ${this.board}, the project's board` : ''}`);
+      this.emit('note', `the board is not recognised (${why})${this.board ? `: taken as ${this.board}, the project's board` : ''}`);
     }
     this.set('ready');
-    this.emit('note', `connected to ${this.board || 'the board'} on ${this.port}`);
+    this.emit('note', `connected to ${this.board || 'the target'} on ${this.port}`);
     await this.refresh();
   }
 
@@ -121,7 +122,7 @@ class Forth extends EventEmitter {
       if (busy) return;
       if (this.link || ++n > tries) {
         this.stopRetry();
-        if (!this.link) { this.set('off'); this.emit('note', `${this.port} didn't come back`); }
+        if (!this.link) { this.set('off'); this.emit('note', `${this.port} did not return`); }
         return;
       }
       busy = true;
@@ -138,21 +139,25 @@ class Forth extends EventEmitter {
   watchForBoard(baud) {
     clearInterval(this.watch);
     let busy = false;
+    const said = new Map();       // port -> the reason last told: a new reason is told once
+    const tell = (port, why) => { if (said.get(port) !== why) { said.set(port, why); this.emit('note', `looking for a target: ${port ? port + ': ' : ''}${why}`); } };
     this.watch = setInterval(async () => {
       if (this.spec !== 'wasm') { clearInterval(this.watch); return; }
       if (busy || this.state !== 'ready') return;
       busy = true;
       try {
-        for (const port of await this.candidates()) {
+        const ports = await this.candidates();
+        if (!ports.length) tell('', 'no serial port that looks like a board');
+        for (const port of ports) {
           let lk;
-          try { lk = await L.connect(port, baud); } catch { continue; }   // nothing answers there
+          try { lk = await L.connect(port, baud); } catch (e) { tell(port, String(e.message).replace(port + ': ', '')); continue; }   // nothing answers there
           if (this.spec !== 'wasm') { await lk.close(); return; }
           clearInterval(this.watch);
           const old = this.link;
           this.link = null;
           old.onOutput = null;
           await old.close(false);
-          this.emit('note', `target on ${port}: console switched (host-build words stay in the host build)`);
+          this.emit('note', `the console is now connected to the target on ${port}. Words defined in the host build stay there`);
           await this.attach(lk, port, baud);
           return;
         }

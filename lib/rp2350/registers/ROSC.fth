@@ -8,12 +8,12 @@
 \ type: ROSC
 $400E8000 CONSTANT ROSC
 $400E8000 CONSTANT ROSC.CTRL                       \ Ring Oscillator control
-$400E8004 CONSTANT ROSC.FREQA                      \ The FREQA & FREQB registers control the frequency by control
+$400E8004 CONSTANT ROSC.FREQA                      \ The FREQA & FREQB registers control the frequency by...
 $400E8008 CONSTANT ROSC.FREQB                      \ For a detailed description see freqa register
 $400E800C CONSTANT ROSC.RANDOM                     \ Loads a value to the LFSR randomiser
 $400E8010 CONSTANT ROSC.DORMANT                    \ Ring Oscillator pause control
 $400E8014 CONSTANT ROSC.DIV                        \ Controls the output divider
 $400E8018 CONSTANT ROSC.PHASE                      \ Controls the phase shifted output
 $400E801C CONSTANT ROSC.STATUS                     \ Ring Oscillator Status
-$400E8020 CONSTANT ROSC.RANDOMBIT                  \ This just reads the state of the oscillator output so random
-$400E8024 CONSTANT ROSC.COUNT                      \ A down counter running at the ROSC frequency which counts to
+$400E8020 CONSTANT ROSC.RANDOMBIT                  \ This just reads the state of the oscillator output so...
+$400E8024 CONSTANT ROSC.COUNT                      \ A down counter running at the ROSC frequency which counts...

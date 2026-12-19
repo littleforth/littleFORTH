@@ -678,5 +678,177 @@
 [
 "r0 $FFFF mov32,",
 "movw r0, #0xFFFF"
+],
+[
+"r0 r1 4095 sub,",
+"subw r0, r1, #4095"
+],
+[
+"r8 r9 r10 adc,",
+"adc r8, r9, r10"
+],
+[
+"r0 r1 1 sbcs,",
+"sbcs r0, r1, #1"
+],
+[
+"r0 r1 r2 orr,",
+"orr r0, r1, r2"
+],
+[
+"r0 r1 r2 eor,",
+"eor r0, r1, r2"
+],
+[
+"r0 r1 r2 bic,",
+"bic r0, r1, r2"
+],
+[
+"r8 r9 mvn,",
+"mvn r8, r9"
+],
+[
+"r0 r1 r2 lsl,",
+"lsl r0, r1, r2"
+],
+[
+"r0 r0 r1 lsrs,",
+"lsrs r0, r0, r1"
+],
+[
+"r8 r9 4 asr,",
+"asr r8, r9, #4"
+],
+[
+"r0 r0 r1 asrs,",
+"asrs r0, r0, r1"
+],
+[
+"r0 r1 r2 ror,",
+"ror r0, r1, r2"
+],
+[
+"r8 r9 cmn,",
+"cmn r8, r9"
+],
+[
+"r0 1 cmn,",
+"cmn r0, #1"
+],
+[
+"r8 r9 tst,",
+"tst r8, r9"
+],
+[
+"r0 $FF teq,",
+"teq r0, #0xFF"
+],
+[
+"r8 r9 rev16,",
+"rev16 r8, r9"
+],
+[
+"r8 r9 revsh,",
+"revsh r8, r9"
+],
+[
+"r8 r1 uxth,",
+"uxth r8, r1"
+],
+[
+"r8 r1 sxtb,",
+"sxtb r8, r1"
+],
+[
+"r8 r1 sxth,",
+"sxth r8, r1"
+],
+[
+"r0 r1 124 str,",
+"str r0, [r1, #124]"
+],
+[
+"r0 r1 r2 str,",
+"str r0, [r1, r2]"
+],
+[
+"r0 r1 r2 ldrb,",
+"ldrb r0, [r1, r2]"
+],
+[
+"r0 r1 r2 strb,",
+"strb r0, [r1, r2]"
+],
+[
+"r0 r1 r2 ldrh,",
+"ldrh r0, [r1, r2]"
+],
+[
+"r0 r1 r2 strh,",
+"strh r0, [r1, r2]"
+],
+[
+"r0 r1 r2 ldrsh,",
+"ldrsh r0, [r1, r2]"
+],
+[
+"r8 r1 r2 str,",
+"str r8, [r1, r2]"
+],
+[
+"r8 r1 r2 ldrb,",
+"ldrb r8, [r1, r2]"
+],
+[
+"r8 r1 r2 strb,",
+"strb r8, [r1, r2]"
+],
+[
+"r8 r1 r2 ldrh,",
+"ldrh r8, [r1, r2]"
+],
+[
+"r8 r1 r2 strh,",
+"strh r8, [r1, r2]"
+],
+[
+"r8 r1 r2 ldrsb,",
+"ldrsb r8, [r1, r2]"
+],
+[
+"r8 r1 r2 ldrsh,",
+"ldrsh r8, [r1, r2]"
+],
+[
+"r0 r1 1000 ldrb,",
+"ldrb r0, [r1, #1000]"
+],
+[
+"r0 r1 1000 strb,",
+"strb r0, [r1, #1000]"
+],
+[
+"r0 r1 1000 ldrh,",
+"ldrh r0, [r1, #1000]"
+],
+[
+"r0 r1 1000 strh,",
+"strh r0, [r1, #1000]"
+],
+[
+"r0 r1 -2 strb,",
+"strb r0, [r1, #-2]"
+],
+[
+"r0 r1 -2 ldrh,",
+"ldrh r0, [r1, #-2]"
+],
+[
+"r0 r1 -2 ldrsb,",
+"ldrsb r0, [r1, #-2]"
+],
+[
+"r0 r1 -2 ldrsh,",
+"ldrsh r0, [r1, #-2]"
 ]
 ]

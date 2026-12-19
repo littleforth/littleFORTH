@@ -1,7 +1,7 @@
 /* loader.h - the boot loader's check of a saved image (format 2), shared by
  * the Pico 2 (board/pico2.c, run from flash before the kernel) and its QEMU
  * stand-in (board/an505.c). The image is written by
- * lib/rp2350/drivers/save.fth. The board defines SAVE_AREA (the header
+ * lib/rp2350/system/save.fth. The board defines SAVE_AREA (the header
  * sector; the data part follows 4 KB above it), SAVE_DATA_SIZE, LOADER_TEXT
  * and LOADER_DATA (the sections the loader's code and strings are placed in)
  * before including this file.

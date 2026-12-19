@@ -67,4 +67,18 @@ function dump(addr, bytes, marks = {}) {
   return lines;
 }
 
-module.exports = { load, read, dump, uf2, ihex };
+// A library block's bytes in use (tools/blockbuild.py): its header is magic, RAM
+// end, name table, the table's length, ...; the code and table run up from the
+// start, the veneers (ldr.w pc, [pc]; address) down from the end. null: unknown.
+const VENEER = 0xF000F8DF;
+function blockUse(parts, lo, hi) {
+  const b = read(parts, lo, hi - lo);
+  const u = o => (b[o] === null || b[o] === undefined || b[o + 3] === null || b[o + 3] === undefined) ? null : (b[o] | b[o + 1] << 8 | b[o + 2] << 16 | b[o + 3] << 24) >>> 0;
+  const table = u(8), len = u(12);
+  if (table === null || len === null || table < lo || table + len > hi) return null;
+  let top = hi - lo;
+  while (top >= 8 && u(top - 8) === VENEER) top -= 8;
+  return (table + len - lo) + (hi - lo - top);
+}
+
+module.exports = { load, read, dump, uf2, ihex, blockUse };

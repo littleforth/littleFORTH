@@ -11,19 +11,29 @@ file, as BSD-3-Clause requires. Load only the files a program needs: each
 constant costs about 36 bytes of dictionary.
 Names over 31 characters (the dictionary limit): the peripheral prefix is
 dropped, then only the last 31 characters are kept; a name that still clashes
-inside its file is written commented out, with a note. Every line is cut to
-127 characters (only comments lose their tail): the kernel reads 128.
+inside its file is written commented out, with a note. A description over 60
+characters is cut after a word and ends in "..."; no line is over 127
+characters: the kernel reads 128.
 """
 import os, re, sys, xml.etree.ElementTree as ET
 
 MAXNAME = 31
 MAXLINE = 127
+MAXDESC = 60
 
 def num(t):
     return int(t, 0) if t else 0
 
 def clean(n):
     return re.sub(r"\[%s\]|%s", "", n)
+
+def short(desc, room):
+    """desc in at most room characters: cut after a word, with "..." when cut"""
+    desc = re.sub(r"\s+", " ", desc).strip()
+    if len(desc) <= room:
+        return desc
+    cut = desc[:max(0, room - 2)].rsplit(" ", 1)[0].rstrip(" ,;:.(") if room > 10 else ""
+    return cut + "..." if cut else ""
 
 def walk(node, base, prefix, out):
     """registers and clusters under node, offsets relative to base"""
@@ -74,15 +84,15 @@ def main():
                 long_names.append(name)
                 name = rname if len(rname) <= MAXNAME else rname[-MAXNAME:]
                 note = (note + "  " if note else "") + f"full name {pname}.{rname}"
-            comment = ("\\ " + note + "  " if note else "\\ ") + re.sub(r"\s+", " ", desc)[:60]
-            line = f"${base + off:08X} CONSTANT {name:31} {comment}".rstrip()[:MAXLINE].rstrip()
+            line = f"${base + off:08X} CONSTANT {name:31} \\ {note + '  ' if note else ''}"
+            line = (line + short(desc, min(MAXDESC, MAXLINE - len(line)))).rstrip()[:MAXLINE].rstrip()
             if name.upper() in seen:
                 clashes.append(f"{pname}.{rname}")
                 line = "\\ " + line + "  (name clash: not defined)"
             seen.add(name.upper())
             lines.append(line)
             total += 1
-        open(os.path.join(outdir, pname + ".fth"), "w").write("\n".join(lines) + "\n")
+        open(os.path.join(outdir, pname + ".fth"), "w", newline="\n").write("\n".join(lines) + "\n")
         files.append((pname, len(regs)))
     print(f"svd2forth: {len(files)} peripherals, {total} registers -> {outdir}")
     if long_names:

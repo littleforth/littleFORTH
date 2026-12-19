@@ -1,0 +1,9 @@
+# the system block (dev/design/architecture-design.md s.2.9), built by tools/blockbuild.py rp2350 system:
+# SAVE, EMPTY and TURNKEY in the firmware. kernel.fth is the Pico 2's own (STAMP, 'BOOTINFO), as a
+# block file cannot use the build's kernel.fth, which is the M33 test board's.
+system/kernel.fth
+../thumb2/call.fth
+system/flash.fth
+system/save.fth
+../tools.fth
+../marker.fth

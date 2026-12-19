@@ -1,0 +1,54 @@
+/* palette.css - littleFORTH's colours, one value each, for every panel (the mockups'
+   "Colour palette" page). Four have one meaning everywhere:
+     amber  selected, and yours       green  live, all well
+     red    danger, changes the board grey   free, unused, not set up
+   Blue, teal, violet, pink and orange take a meaning within one view.
+   The sidebar icons use the same values (package.json: contributes.colors). */
+body {
+  --lf-amber: #FDB022; --lf-green: #7BD88F; --lf-red: #E5534B; --lf-grey: #6E6E73;
+  --lf-blue: #4A8AD4; --lf-teal: #3E9E8E; --lf-violet: #A07FE0; --lf-pink: #E0699A; --lf-orange: #E8873A;
+  --lf-amber-soft: #FFD27A;
+  /* text on a filled colour */
+  --lf-on-amber: #1E1E1E; --lf-on-green: #141414; --lf-on: #FFFFFF;
+}
+body.vscode-light {
+  --lf-amber: #B97700; --lf-green: #2E8B3E; --lf-red: #C93C37; --lf-grey: #A0A0A6;
+  --lf-blue: #2F6DB5; --lf-teal: #23806F; --lf-violet: #7A55B8; --lf-pink: #B8446E; --lf-orange: #B85F14;
+  --lf-amber-soft: #8A5A00;
+  --lf-on-amber: #FFFFFF; --lf-on-green: #FFFFFF;
+}
+body.vscode-high-contrast {
+  --lf-amber: #FFC24D; --lf-green: #89F0A0; --lf-red: #FF6B63; --lf-grey: #8C8C92;
+  --lf-blue: #6FA8FF; --lf-teal: #4FD1BC; --lf-violet: #C3A6FF; --lf-pink: #FF8FBD; --lf-orange: #FFA35C;
+  --lf-amber-soft: #FFE0A0;
+}
+body.vscode-high-contrast-light {
+  --lf-amber: #8A5A00; --lf-green: #1F6B2C; --lf-red: #A3201B; --lf-grey: #6E6E73;
+  --lf-blue: #1F4F8F; --lf-teal: #145E52; --lf-violet: #5A3A94; --lf-pink: #8E2E52; --lf-orange: #8A4300;
+  --lf-amber-soft: #6A4500;
+  --lf-on-amber: #FFFFFF; --lf-on-green: #FFFFFF;
+}
+
+/* The meanings. Every panel names a meaning here, never a colour above: a test
+   (test/palette.test.js) fails on --lf-<colour> anywhere but this file. The same
+   meanings for the sidebar's icons are in src/colours.js, which the test checks
+   against these. */
+body {
+  /* everywhere */
+  --m-accent: var(--lf-amber); --m-accent-soft: var(--lf-amber-soft); --m-on-accent: var(--lf-on-amber);
+  --m-live: var(--lf-green); --m-on-live: var(--lf-on-green); --m-danger: var(--lf-red); --m-free: var(--lf-grey); --m-on: var(--lf-on);
+  /* memory: the Map, Memory and the Words view */
+  --m-kernel: var(--lf-blue); --m-block: var(--lf-teal); --m-yours: var(--lf-amber);
+  --m-dstack: var(--lf-violet); --m-rstack: var(--lf-pink);
+  /* pins */
+  --m-pin-out: var(--lf-amber); --m-pin-in: var(--lf-green); --m-pin-pwm: var(--lf-pink); --m-pin-periph: var(--lf-blue);
+  --m-pin-adc: var(--lf-violet); --m-pin-gnd: var(--lf-grey); --m-pin-pwr: var(--lf-red);
+  /* traces (Scope, Pins traces, Analog), in order */
+  --m-trace-1: var(--lf-amber); --m-trace-2: var(--lf-blue); --m-trace-3: var(--lf-pink);
+  --m-trace-4: var(--lf-green); --m-trace-5: var(--lf-violet); --m-trace-6: var(--lf-teal);
+  /* a register's fields (Inspect), in order */
+  --m-field-1: var(--lf-blue); --m-field-2: var(--lf-teal); --m-field-3: var(--lf-violet); --m-field-4: var(--lf-pink);
+  --m-field-5: var(--lf-amber); --m-field-6: var(--lf-green); --m-field-7: var(--lf-orange);
+  /* code: an instruction; the profiler's heat, cool to hot */
+  --m-insn: var(--lf-blue); --m-heat-lo: var(--lf-amber); --m-heat-hi: var(--lf-orange);
+}

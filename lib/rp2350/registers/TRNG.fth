@@ -8,7 +8,7 @@
 \ type: TRNG
 $400F0000 CONSTANT TRNG
 $400F0100 CONSTANT TRNG.RNG_IMR                    \ Interrupt masking.
-$400F0104 CONSTANT TRNG.RNG_ISR                    \ RNG status register. If corresponding RNG_IMR bit is unmaske
+$400F0104 CONSTANT TRNG.RNG_ISR                    \ RNG status register. If corresponding RNG_IMR bit is...
 $400F0108 CONSTANT TRNG.RNG_ICR                    \ Interrupt/status bit clear Register.
 $400F010C CONSTANT TRNG.TRNG_CONFIG                \ Selecting the inverter-chain length.
 $400F0110 CONSTANT TRNG.TRNG_VALID                 \ 192 bit collection indication.

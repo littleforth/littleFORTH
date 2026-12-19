@@ -63,7 +63,7 @@ function register(context, session, env) {
           // a gdb in forth.json is a server you run yourself (the Connection panel's 'already running')
           if (!cmd && !env.project().gdb && conf().get('startOpenocd', true) && /^(localhost|127\.0\.0\.1)$/.test(host) && port === 3333) {
             const found = findOpenocd();
-            if (!found) { offerInstall(vscode); throw new Error("OpenOCD not found: Forth: Install OpenOCD, or start a GDB server"); }
+            if (!found) { offerInstall(vscode); throw new Error("OpenOCD was not found. Run the command Forth: Install OpenOCD, or start a GDB server"); }
             cmd = openocdArgs(session.board(), found);
           }
           if (!cmd) return null;                                      // another server, set up by you

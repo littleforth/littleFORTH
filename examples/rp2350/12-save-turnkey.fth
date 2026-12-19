@@ -12,7 +12,6 @@
 \ SAVE copies the dictionary to flash; the boot loader copies it back at each
 \ reset. The command Forth: Save Words to Flash does the same.
 
-\ INCLUDE flash.fth
 \ INCLUDE gpio.fth
 \ INCLUDE timer.fth
 

@@ -1,12 +1,8 @@
 # Inside the littleFORTH kernel
 
-Nov 27, 2026 · littleFORTH contributors
+The memory map and the layout of the dictionary are given in [architecture.md](architecture.md).
 
-## About this document
-
-This document applies to version 0.6.2 on the RP2350 (Raspberry Pi Pico 2). The memory map and the layout of the dictionary are given in [architecture.md](architecture.md).
-
-Addresses are given in hexadecimal, with an underscore between the upper and lower halfwords (0x1000_3000). Sizes are in bytes; 1 KB is 1,024 bytes. An error is shown as the console prints it, `?-` followed by the Forth 2012 throw code (`?-4`).
+Addresses are given in hexadecimal, with an underscore between the upper and lower halfwords (0x1000_3000). Sizes are in bytes; 1 KB is 1,024 bytes. An error is shown as the kernel prints it, `?-` followed by the Forth 2012 throw code (`?-4`); the extension's console shows the same error with its name, as `? stack underflow (-4)`.
 
 ## Overview
 
@@ -91,9 +87,11 @@ Every register of the RP2350 can be typed by its datasheet name, such as `UART0.
 
 ## Library blocks
 
-A library block is a set of Forth files compiled when the firmware is built and stored with it in flash. Its words are present at every boot and take no dictionary space. The Pico 2 firmware has two blocks: the assembler (`lib/thumb2/asm.fth`) at 0x1000_7000, and the drivers listed in `lib/rp2350/drivers.list` at 0x1001_9000. Their places in flash are given in [architecture.md](architecture.md), section 2.
+A library block is a set of Forth files compiled when the firmware is built and stored with it in flash. Its words are present at every boot and take no dictionary space. The Pico 2 firmware has three blocks: the assembler (`lib/thumb2/asm.fth`) at 0x1000_7000, the drivers listed in `lib/rp2350/drivers.list` at 0x1001_9000, and the system block listed in `lib/rp2350/system.list` at 0x1001_F000, which holds `SAVE`, `EMPTY`, `TURNKEY`, `MARKER`, `.S`, `UNUSED`, `REBOOT-SAFE` and `REBOOT-BOOTSEL`. Their places in flash are given in [architecture.md](architecture.md), section 2.
 
-**Building.** `tools/blockbuild.py` runs the firmware's own kernel under QEMU, loads `lib/thumb2/block-build.fth`, and sends the files. While a block is built, the code of each word goes to the block with no header, and its name goes to the block's name table; `VARIABLE` and `BUFFER:` take addresses in the block's RAM, below the dictionary. A call from the block to the kernel, which runs from SRAM, goes through an 8-byte veneer in the block.
+**Which block a file is in.** Each block has a list of its files: `lib/rp2350/asm.list` for the assembler block, `lib/rp2350/drivers.list` for the drivers block, and `lib/rp2350/system.list` for the system block. `tools/blockbuild.py rp2350 NAME` compiles the files of `NAME.list`, in the order given, into that block, and nothing else decides it: a file's folder has no part in it. The files are kept in a folder for each block (`lib/rp2350/drivers/` for the drivers block, `lib/rp2350/system/` for the system block), but only for the reader: moving a file to another folder changes nothing in the firmware unless its line in the lists is moved too. A file is moved to another block by moving its line from one list to the other and building again; the build ID changes, since the lists are among its inputs. A file named in no list is not in the firmware, and is sent from source when an `\ INCLUDE` names it.
+
+**Building.** `tools/blockbuild.py` runs the firmware's own kernel under QEMU, loads `lib/thumb2/block-build.fth`, and sends the files. While a block is built, the code of each word goes to the block with no header, and its name goes to the block's name table; `VARIABLE`, `BUFFER:` and `CREATE` followed by `ALLOT` take addresses in the block's RAM, below the dictionary. Values that a file stores in the block's RAM while it loads become the block's starting values. A call from the block to the kernel, which runs from SRAM, goes through an 8-byte veneer in the block.
 
 **The header.** Each block begins with a header of eight cells: the magic word, `HERE` above the block's RAM, the address of its name table, the length of the table, the address of the next block's header (0 for none), the start of the block's RAM, the address in flash of the RAM's starting values, and 0. Each record of a name table holds the length of the name, the name, the offset of the word's xt from the start of the block as a 16-bit number, and a flag byte, whose bit 0 marks an immediate word.
 
@@ -124,9 +122,9 @@ With every interrupt at the default priority, every fault is recovered. If the u
 
 ## SAVE and EMPTY
 
-`SAVE` copies the RAM dictionary to flash, and the boot loader copies it back to the same addresses, so nothing is ever relocated. On the Pico 2 both words are written in Forth, in `lib/rp2350/drivers/save.fth`, on top of the flash driver. The boot loader checks the image and copies it (`board/loader.h`); the kernel only takes `HERE` and `LATEST` from the loader, in `image_restore()` in `hw.c`. The layout of the SAVE area is drawn in [architecture.md](architecture.md), section 6.
+`SAVE` copies the RAM dictionary to flash, and the boot loader copies it back to the same addresses, so nothing is ever relocated. On the Pico 2 both words are written in Forth, in `lib/rp2350/system/save.fth`, on top of the flash driver, `lib/rp2350/system/flash.fth`. Both files are compiled into the system block, so the words are present from the first boot and `EMPTY` does not remove them. The boot loader checks the image and copies it (`board/loader.h`); the kernel only takes `HERE` and `LATEST` from the loader, in `image_restore()` in `hw.c`. The layout of the SAVE area is drawn in [architecture.md](architecture.md), section 6.
 
-**The image.** The SAVE area is a 4 KB header sector at `0x1000C000` and a 48 KB data part at `0x1000D000`. The first 256-byte page of the header sector holds eight cells: the magic word, the format (2), `HERE`, `LATEST`, the length of the data, the `TURNKEY` xt, the CRC-32 of the data and the CRC-32 of the first seven cells. The data part holds the dictionary, rounded up to whole 256-byte pages.
+**The image.** The SAVE area is a 4 KB header sector at 0x1000_C000 and a 48 KB data part at 0x1000_D000. The first 256-byte page of the header sector holds eight cells: the magic word, the format (2), `HERE`, `LATEST`, the length of the data, the `TURNKEY` xt, the CRC-32 of the data and the CRC-32 of the first seven cells. The data part holds the dictionary, rounded up to whole 256-byte pages.
 
 **The order of writing.** `SAVE` erases the header sector, erases the data sectors the image needs, writes the dictionary, computes its CRC-32, and writes the header page last. Erased flash reads `$FFFFFFFF`, which never matches the magic word, so a `SAVE` cut short by a reset or a power failure leaves no image, never a partly valid one. The previous image is lost in that case.
 
@@ -136,16 +134,18 @@ With every interrupt at the default priority, every fault is recovered. If the u
 
 **Safe mode.** The loader skips the image, which stays in flash, in two cases:
 
-1. `REBOOT-SAFE` (`lib/rp2350/drivers/flash.fth`) has reset the chip. It writes a request to the watchdog's `SCRATCH0` register, which keeps its value through the reset, and then resets the chip as `REBOOT` does. The VS Code command **Forth: Restart in Safe Mode** writes the same request through the Debug Probe after resetting the chip, while the CPU is halted, so it works even when a `TURNKEY` word never returns. The boot ROM uses only `SCRATCH2` to `SCRATCH7`, so `SCRATCH0` is free for this request.
+1. `REBOOT-SAFE` (`lib/rp2350/system/flash.fth`) has reset the chip. It writes a request to the watchdog's `SCRATCH0` register, which keeps its value through the reset, and then resets the chip as `REBOOT` does. The VS Code command **Forth: Reset in Safe Mode** writes the same request through the Debug Probe after resetting the chip, while the CPU is halted, so it works even when a `TURNKEY` word never returns. The boot ROM uses only `SCRATCH2` to `SCRATCH7`, so `SCRATCH0` is free for this request.
 2. The watchdog has reset the chip three times in a row. The count is kept in `SCRATCH1`; any other kind of reset clears it.
 
 In safe mode the loader also switches the watchdog off.
 
-**The build stamp.** The magic word is `$464F5254` (the characters "FORT") combined by XOR with the kernel's `STAMP`. The Makefile makes `STAMP` from a hash of everything the build is made from: the kernel sources and headers, the board files, the files of the library blocks, the Makefile and the compiler version. A saved dictionary contains `BL` instructions into the kernel at fixed addresses, so after any rebuild an old image would jump into the wrong code. Because the stamp is part of the magic word, a kernel rejects any image saved by a different build.
+**The build stamp.** The magic word is `$464F5254` (the characters "FORT") combined by XOR with the kernel's `STAMP`. The Makefile makes `STAMP` from a hash of everything the build is made from: the kernel sources and headers, the board files, the files of the library blocks, the Makefile and the compiler version. The files are hashed with their comments removed (`tools/stamp.py`), so a change to a comment, which changes no code, keeps the stamp. A saved dictionary contains `BL` instructions into the kernel at fixed addresses, so after any rebuild an old image would jump into the wrong code. Because the stamp is part of the magic word, a kernel rejects any image saved by a different build.
 
-**`kernel.fth` must match the firmware.** The Forth `SAVE` needs the kernel's addresses (`DICT0`, `SAVE-HDR`, `SAVE-DATA`, `'BOOTINFO`, `'HERE`, `'LATEST`, `STAMP`). They come from `lib/rp2350/drivers/kernel.fth`, which is generated from the build. When `save.fth` is loaded it checks that `'HERE @` equals `HERE` and that the `STAMP` in the file equals the one the loader received from the firmware, and aborts if either differs.
+**The flash routines.** The boot ROM erases and programs the flash with execution from flash (XIP) switched off, so no instruction may be fetched from flash in that time. `FLASH-ERASE` and `FLASH-WRITE` are in the system block, in flash; they prepare the arguments and call `FLASH-OP` ( a b c d fn -- r ), which is held in the block's RAM: 44 bytes of machine code, followed by the addresses of four ROM routines. `FLASH-OP` disables interrupts, switches XIP off, calls the ROM routine fn, switches XIP on, and enables interrupts; it calls nothing in flash. The addresses of the ROM routines are found by the ROM's lookup function the first time either word runs, since the block is built under QEMU, which has no RP2350 boot ROM.
 
-**`EMPTY`** first disables every interrupt given a handler with `IRQ!`, since the handlers' code is about to be freed; the board's own interrupts are not affected. It then erases the header sector and resets `HERE` and `LATEST` to the start of the dictionary. A saved program always occupies its full size in RAM, because it runs from RAM.
+**`kernel.fth` must match the firmware.** `SAVE` needs the kernel's addresses (`DICT0`, `SAVE-HDR`, `SAVE-DATA`, `'BOOTINFO`, `'HERE`, `'LATEST`, `STAMP`). They come from `lib/rp2350/system/kernel.fth`, which is generated from the build and compiled into the system block. When `save.fth` is loaded from source instead, `KERNEL?` checks that `'HERE @` equals `HERE` and that the `STAMP` in the file equals the one the loader received from the firmware, and aborts if either differs.
+
+**`EMPTY`** first disables every interrupt given a handler with `IRQ!`, since the handlers' code is about to be freed; the board's own interrupts are not affected. It then erases the header sector and resets `HERE` and `LATEST` to the start of the dictionary, above the RAM of the library blocks. A saved program always occupies its full size in RAM, because it runs from RAM.
 
 ## The link to the VS Code extension
 

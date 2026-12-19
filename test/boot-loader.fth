@@ -18,7 +18,8 @@ SAVE  SAVE-HDR DUP @ 1 XOR SWAP !  REBOOT
 \ kernel.fth from another build: its STAMP differs from the loader's
 \ INCLUDE flash-m33.fth
 'BOOTINFO 12 + DUP @ 1 XOR SWAP !
-\ INCLUDE ../lib/rp2350/drivers/save.fth
+\ INCLUDE ../lib/rp2350/system/save.fth
+KERNEL?
 'BOOTINFO 12 + DUP @ 1 XOR SWAP !
 \ TURNKEY: the word runs once at reset, before the first prompt
 : HELLO ( -- ) 222 . ;  ' HELLO TURNKEY  SAVE  REBOOT

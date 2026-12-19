@@ -18,6 +18,8 @@ STAMP = ROOT / 'release/docs-reviewed'
 # what the user documentation describes: kernel, boards, layout, Forth libraries the docs
 # name, the table tools, the extension
 CORE = ['src', 'board', 'Makefile', 'lib/save.fth', 'lib/block-build.fth', 'lib/rp2350/drivers',
+        'lib/rp2350/system', 'lib/rp2350/asm.list', 'lib/rp2350/drivers.list', 'lib/rp2350/system.list',
+        'lib/thumb2', 'lib/tools.fth', 'lib/marker.fth',
         'tools/regtable.py', 'tools/svd2forth.py', 'extension/src', 'extension/package.json']
 
 

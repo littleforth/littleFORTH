@@ -9,8 +9,10 @@ KSRC   := $(filter-out src/cg_%.c,$(wildcard src/*.c))
 # A hash of what that build is made from: the shared kernel sources and headers,
 # this Makefile, the build's own files (SRC_<id>, its board/<id>.mk among them)
 # and the compiler. Same inputs, same stamp, whichever other boards are present.
+# The files are hashed without their comments (tools/stamp.py): a change to a
+# comment keeps the stamp, and with it every saved image.
 # build/<id>.stamp changes only when the stamp does, and the build depends on it.
-stampof = 0x$(shell { cat $(sort $(KSRC) $(wildcard src/*.h) board/bioff.ld.in $(1)) Makefile; $(ARM)gcc --version; } 2>/dev/null | sha256sum | cut -c1-8)
+stampof = 0x$(shell { python3 -I tools/stamp.py $(sort $(KSRC) $(wildcard src/*.h) board/bioff.ld.in tools/stamp.py $(1)) Makefile || date +%s%N; $(ARM)gcc --version; } 2>/dev/null | sha256sum | cut -c1-8)
 HDR    := $(wildcard src/*.h)
 TFLAGS := -mcpu=cortex-m4 -mthumb -Os -std=gnu11 -ffreestanding -nostdlib -fno-builtin \
           -ffunction-sections -fdata-sections -ffixed-r6 -ffixed-r5 -fno-ipa-icf -fwrapv \

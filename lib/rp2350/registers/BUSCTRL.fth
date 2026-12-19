@@ -9,7 +9,7 @@
 $40068000 CONSTANT BUSCTRL
 $40068000 CONSTANT BUSCTRL.BUS_PRIORITY            \ Set the priority of each master for bus arbitration.
 $40068004 CONSTANT BUSCTRL.BUS_PRIORITY_ACK        \ Bus priority acknowledge
-$40068008 CONSTANT BUSCTRL.PERFCTR_EN              \ Enable the performance counters. If 0, the performance count
+$40068008 CONSTANT BUSCTRL.PERFCTR_EN              \ Enable the performance counters. If 0, the performance...
 $4006800C CONSTANT BUSCTRL.PERFCTR0                \ Bus fabric performance counter 0
 $40068010 CONSTANT BUSCTRL.PERFSEL0                \ Bus fabric performance event select for PERFCTR0
 $40068014 CONSTANT BUSCTRL.PERFCTR1                \ Bus fabric performance counter 1

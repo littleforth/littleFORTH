@@ -1,6 +1,7 @@
 # Building from source
 
-A build from source is needed only to change the kernel or the extension.
+A build from source is needed only to change the kernel, the library blocks
+compiled into the firmware, or the extension.
 The firmware and the extension are published ready-built with each
 [release](https://github.com/littleforth/littleFORTH/releases), and the
 extension can flash the firmware itself ([getting-started.md](getting-started.md)).
@@ -41,22 +42,27 @@ there.
 4. Change to the project folder and type `make`. In the MINGW64 shell the
    Windows drives are `/c`, `/d` and so on.
 
-The two library blocks, which hold the assembler and the drivers compiled
-into the firmware, are made by running the firmware's kernel under QEMU on a
+The three library blocks, which hold the assembler, the drivers, and the
+system words (`SAVE`, `EMPTY`, `TURNKEY` and others) compiled into the
+firmware, are made by running the firmware's kernel under QEMU on a
 Cortex-M33 board and sending it the Forth files. QEMU is therefore needed by
-`make` as well as by `make check`.
+`make` as well as by `make check`. The files of each block are named in
+`lib/rp2350/asm.list`, `drivers.list` and `system.list`; the list alone
+decides which block a file is in ([kernel.md](kernel.md), "Library blocks").
 
 A firmware built from source has its own build ID, `STAMP`, which is a hash
 of the kernel's sources, the board's files, the files of the library blocks
-and the compiler's version. A dictionary saved by
+and the compiler's version, with their comments removed: a change to a comment
+leaves it as it was. A dictionary saved by
 `SAVE` carries the ID of the firmware that saved it, and is loaded at boot
-only by that firmware. The file `lib/rp2350/drivers/kernel.fth`, which
-`flash.fth` loads, holds the ID of the released firmware. After a build from
-source, and before `SAVE` is used, the file must be made again from the
-build:
+only by that firmware. The file `lib/rp2350/system/kernel.fth` holds the ID of the released
+firmware. The build compiles a copy made from the build itself into the system
+block, so `SAVE` in the firmware always matches it. The file in `lib/` is used
+only when `save.fth` or `marker.fth` is loaded from source, and after a build
+from source it must be made again from the build:
 
 ```
-python3 tools/kernel_fth.py pico2 lib/rp2350/drivers/kernel.fth
+python3 tools/kernel_fth.py pico2 lib/rp2350/system/kernel.fth
 ```
 
 Otherwise `SAVE` writes an image that the firmware ignores at boot.
@@ -67,9 +73,9 @@ Otherwise `SAVE` writes an image that the firmware ignores at boot.
 
 | File | Contents |
 |---|---|
-| `build/pico2.uf2` | the kernel, the register table and the two library blocks, for the Pico 2 and the Pico 2 W |
+| `build/pico2.uf2` | the kernel, the register table and the three library blocks, for the Pico 2 and the Pico 2 W |
 | `build/rp2350.tbl` | the register table alone |
-| `build/rp2350-asm.blk`, `build/rp2350-drivers.blk` | the library blocks alone |
+| `build/rp2350-asm.blk`, `build/rp2350-drivers.blk`, `build/rp2350-system.blk` | the library blocks alone |
 | `build/host` | the kernel built for the PC, for testing and interactive use |
 
 `make dist` copies the release files to `dist/`, with the extension packaged
@@ -110,7 +116,7 @@ python3 tools/vscode_data.py extension/data
 |---|---|
 | `src/` | the kernel: the interpreter, the words, the code generators |
 | `board/` | one set of files per board: startup code, linker script, build settings (`<board>.mk`) |
-| `lib/` | Forth libraries: the RP2350's register files and drivers, the assembler, SAVE |
+| `lib/` | Forth libraries: the RP2350's register files, drivers and system words (`SAVE`), the assembler |
 | `examples/` | example programs |
 | `extension/` | the VS Code extension |
 | `test/` | the Forth tests |
