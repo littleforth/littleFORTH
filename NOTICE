@@ -20,6 +20,11 @@ extension/media/pico-2.png  Photo of the Raspberry Pi Pico 2, (c) Raspberry Pi L
     extension shows part of it, scaled. Raspberry Pi is a trademark of
     Raspberry Pi Ltd; littleFORTH is not made or endorsed by Raspberry Pi Ltd.
 
+docs/screenshots/pins.png  Shows part of the photo above, scaled and marked:
+    (c) Raspberry Pi Ltd, CC BY-SA 4.0; this picture has the same licence.
+docs/screenshots/datasheet.png  Shows pages of the RP2350 datasheet:
+    (c) Raspberry Pi Ltd, CC BY-ND 4.0.
+
 extension/data/thumb2.layout.json  The bits and field names of the Thumb-2 encodings, from
     Arm's machine-readable architecture (AARCHMRS, release 2026-12), BSD-3-Clause:
 
