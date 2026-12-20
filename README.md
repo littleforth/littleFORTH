@@ -9,7 +9,7 @@ code, with a VS Code extension for interactive development and debugging.
 
 **Beta:** the RP2350, on the Raspberry Pi Pico 2 and Pico 2 W.
 
-![littleFORTH in VS Code: blink.fth sent to a Pico 2, the LED switched on from the console, SIO.GPIO_OUT on the scope](docs/logo/screenshot.png)
+![The Pins tab: each pin marked on a photo of the Pico 2, with GP15 selected](docs/screenshots/pins.png)
 
 ## Features
 
@@ -50,6 +50,24 @@ code, with a VS Code extension for interactive development and debugging.
   - an Overview of the words, the memory, the pins, the ADC, the PWM slices
     and the UART, I2C and SPI blocks, a Thumb-2 disassembly
     of any word, a memory view, a scope, and notebooks.
+
+## Screenshots
+
+An example sent to a Pico 2 and run from the console:
+
+![01-blink.fth in the editor, the Forth sidebar, and the console after 3 BLINK](docs/screenshots/blink.png)
+
+A word as Forth source, machine code and memory:
+
+![The Inspect tab showing LED-ON in three columns: source, machine code and memory](docs/screenshots/inspect.png)
+
+The page of a Thumb-2 instruction, with each encoding and its bits:
+
+![The Inspect tab showing the ADD instruction, its encodings and the bits of one of them](docs/screenshots/instruction.png)
+
+A register's live value, with the RP2350 datasheet open at its page:
+
+![IO_BANK0.GPIO15_STATUS in the Inspect tab, beside page 572 of the RP2350 datasheet](docs/screenshots/datasheet.png)
 
 ## Quick start
 
